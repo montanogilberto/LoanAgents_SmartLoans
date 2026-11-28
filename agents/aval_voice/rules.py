@@ -40,6 +40,26 @@ def clear_yes(heard: str) -> bool:
     return bool(_YES.search(said)) and not _NOT_YES.search(said)
 
 
+# A clear refusal: "no", "mejor no", "no quiero", "no acepto". "No sé" / "no estoy seguro" is doubt, not a no.
+_NO = re.compile(r"\b(no|nunca|para nada|negativo)\b")
+_DOUBT = re.compile(r"\bno (se|lo se|estoy segur[oa]|sabria)\b")
+
+
+def clear_no(heard: str) -> bool:
+    """The person refused (review 2026-11-28, P2): a model's "no" needs this evidence too."""
+    said = " ".join(words(heard))
+    return bool(_NO.search(said)) and not _DOUBT.search(said) and not clear_yes(heard)
+
+
+_DENIES_KNOWING = re.compile(r"\bno (lo |la |le )?(conozco|ubico|identifico)\b|\bno se quien\b|\bni idea\b|"
+                             r"\bno tengo idea\b|\bnunca (lo |la )?(he )?(visto|conocido|oido)\b|\bquien es\b")
+
+
+def denies_knowing(heard: str) -> bool:
+    """"No lo conozco" and the like: the person does not know the applicant (review 2026-11-28, P3)."""
+    return bool(_DENIES_KNOWING.search(" ".join(words(heard))))
+
+
 _STOP = re.compile(r"\b(no|dejen? de|ya no|nunca|basta de)\s+(?:(?:me|quiero que|vuelvan?|vuelva|a)\s+)*"
                    r"(?:(?:llam|contact|molest|marc|busc)(?:e|en|ar)|marquen?|busquen?)\b")
 

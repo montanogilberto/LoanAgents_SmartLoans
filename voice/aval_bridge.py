@@ -78,7 +78,7 @@ class CallResult:
     clientId: int
     guarantorId: int
     durationS: float = 0.0
-    endedBy: str = ""            # agent | customer | timeout | error
+    endedBy: str = ""            # agent | customer | timeout | error | model_closed
     transcript: list[dict] = field(default_factory=list)   # [{"speaker", "text"}]
     proposals: list[dict] = field(default_factory=list)    # propose_action payloads, in order
     agentTurns: int = 0
@@ -417,7 +417,8 @@ class TwilioCall:
             "[Sistema] La persona acaba de contestar la llamada. Haz tu saludo de apertura ahora.\n"
             f"Context: {json.dumps(context, ensure_ascii=False)}"))
 
-        tasks = [asyncio.create_task(self._upstream()), asyncio.create_task(self._downstream()),
+        downstream = asyncio.create_task(self._downstream())
+        tasks = [asyncio.create_task(self._upstream()), downstream,
                  asyncio.create_task(self._timers()), asyncio.create_task(self._silence_watchdog()),
                  asyncio.create_task(self.hangup.wait())]
         try:
@@ -426,6 +427,10 @@ class TwilioCall:
                 if task.exception() is not None:
                     self.result.endedBy = "error"
                     logger.error("[aval] call %s failed: %r", self.result.callSid, task.exception())
+                elif task is downstream and not self.result.endedBy:
+                    # Gemini ended the live session by itself: the call drops mid-sentence.
+                    self.result.endedBy = "model_closed"
+                    logger.warning("[aval] call %s: the live model session ended", self.result.callSid)
         finally:
             self.queue.close()
             for task in tasks:
@@ -470,10 +475,27 @@ def aval_call_secret() -> str:
     return os.environ.get("AVAL_CALL_SECRET", "") or os.environ.get("VOICE_CALL_SECRET", "")
 
 
+TRANSCRIPT_MAX_TURNS, TRANSCRIPT_MAX_CHARS = 120, 1000
+
+
+def transcript_for_backend(transcript: list[dict]) -> list[dict]:
+    """The turns, capped: a runaway call never sends an unbounded body."""
+    return [{"speaker": t.get("speaker"), "text": str(t.get("text") or "")[:TRANSCRIPT_MAX_CHARS]}
+            for t in transcript[:TRANSCRIPT_MAX_TURNS]]
+
+
+def call_summary(result: CallResult) -> dict:
+    """How the call went, without personal data (the same fields as the log line)."""
+    return {"durationS": round(result.durationS, 1), "endedBy": result.endedBy, "agentTurns": result.agentTurns,
+            "bargeIns": result.bargeIns, "repeatedQuestions": result.repeatedQuestions,
+            "lineLevel": result.lineLevel, "toolTrace": result.toolTrace[:40],
+            "promptVersion": result.promptVersion}
+
+
 def report_to_backend(result: CallResult) -> None:
     """Sends the outcome to smartloans_backend (worker key), which records it and, for ACCEPTS with
     the identity confirmed, verifies GUARANTOR. In a thread: the call socket never waits on it.
-    Ids and the outcome only: no transcript, name or phone."""
+    The transcript goes only here (HTTPS + worker key), never to a log."""
     from config import settings
 
     if not settings.WORKER_KEY or not result.guarantorId:
@@ -482,6 +504,8 @@ def report_to_backend(result: CallResult) -> None:
     body = {"guarantorCall": [{
         "companyId": result.companyId, "guarantorId": result.guarantorId, "callSid": result.callSid or "no-sid",
         "outcome": found.get("outcome"), "identityConfirmed": bool(result.identityConfirmed),
+        # For review (user 2026-11-28): the backend stores the transcript encrypted, the summary as is.
+        "transcript": transcript_for_backend(result.transcript), "summary": call_summary(result),
     }]}
 
     def send() -> None:
