@@ -81,7 +81,9 @@ def test_order_is_enforced_and_full_call_accepts():
     assert "first" in rec(c, "understands", "yes", "sí")["error"]
     assert "no le obliga" in rec(c, "relationship", "yes", "sí, es mi hermano")["say"]
     assert rec(c, "understands", "yes", "sí, queda claro")["say"] == rules.SAY_DECISION
-    assert "todavía no queda como aval" in rec(c, "decision", "yes", "sí, acepto")["say"]
+    said = rec(c, "decision", "yes", "sí, acepto")["say"]
+    assert "registrada su respuesta afirmativa" in said and "no lo convierte en aval" in said
+    assert "confirmad" not in said    # the call records interest; it never "confirms" a guarantee
     p = c.state["pending_action"]
     assert p["fields"] == {"outcome": "ACCEPTS", "knowsApplicant": "yes", "relationshipCheck": "MATCH",
                            "understandsObligation": "yes"}
@@ -260,3 +262,9 @@ def test_the_secretary_secret_is_reused_and_the_purpose_still_guards(monkeypatch
     assert bridge.aval_call_secret() == "own"
     # A secretary token (no purpose "aval") is refused even with the same secret.
     assert bridge.refusal({"companyId": 1008, "clientId": 5}, datetime(2026, 11, 27, 10, 0)) == "not_an_aval_token"
+
+
+def test_the_obligation_names_the_physical_guarantee_document():
+    said = rules.say_obligation("Luis")
+    assert "documento de garantía en físico" in said and "no le obliga a pagar" in said
+    assert "aparte" not in said

@@ -148,3 +148,45 @@ def review_payroll(doc: dict, ine: dict, today: date, max_age_days: int) -> dict
     # Only when the frequency agrees with the printed period: otherwise the person decides it.
     trusted = checks["payFrequency"] == MATCH and checks["amounts"] == MATCH
     return {**result, "monthlyNetEstimate": monthly_net(net, frequency) if trusted else None}
+
+
+def _box(raw) -> list[float]:
+    """Gemini's [ymin, xmin, ymax, xmax] 0-1000 → [x0, y0, x1, y1] 0-1 (what the backend crops), or []."""
+    if not isinstance(raw, list) or len(raw) != 4:
+        return []
+    try:
+        ymin, xmin, ymax, xmax = (float(v) / 1000 for v in raw)
+    except (TypeError, ValueError):
+        return []
+    if not (0 <= xmin < xmax <= 1 and 0 <= ymin < ymax <= 1):
+        return []
+    return [round(xmin, 4), round(ymin, 4), round(xmax, 4), round(ymax, 4)]
+
+
+def _in_force(vigencia, today: date) -> bool:
+    """The last year printed in VIGENCIA ("2021 - 2031") is this year or later."""
+    years = [int(y) for y in re.findall(r"\b(20\d{2})\b", str(vigencia or ""))]
+    return bool(years) and max(years) >= today.year
+
+
+def review_guarantor(doc: dict, expected_name: str, folio: str, today: date) -> dict:
+    """The aval's INE + signed guarantee: checks only (the backend crops and compares the signatures
+    and decides). ineNameCheck vs the invited aval's name, INE in force, folio printed = issued."""
+    def norm(v):
+        return re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+
+    has_signature = bool(doc.get("contractHasSignature"))
+    look = doc.get("signaturesLookAlike") if doc.get("signaturesLookAlike") in ("SAME", "DIFFERENT", "UNCLEAR") else "UNCLEAR"
+    return {
+        # The name as read: the backend refuses an INE in the titular's own name (never logged).
+        "ineName": str(doc.get("ineName") or "")[:200],
+        "ineNameCheck": match_name(doc.get("ineName"), expected_name),
+        "contractNameCheck": match_name(doc.get("contractSignerName"), expected_name),
+        "ineInForce": _in_force(doc.get("ineVigencia"), today),
+        "folioMatches": bool(norm(folio)) and norm(doc.get("contractFolio")) == norm(folio),
+        "contractHasSignature": has_signature,
+        "signaturesLookAlike": look if has_signature else "UNCLEAR",
+        "ineSignatureBox": _box(doc.get("ineSignatureBox")),
+        "contractSignatureBox": _box(doc.get("contractSignatureBox")) if has_signature else [],
+        "confidence": min(1.0, max(0.0, float(doc.get("confidence") or 0.0))),
+    }

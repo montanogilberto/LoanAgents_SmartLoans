@@ -26,11 +26,12 @@ from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
 from pydantic import BaseModel, Field
 
+from agents.guarantor_documents import guarantor_documents_agent
 from agents.payroll_receipt import payroll_receipt_agent
 from agents.proof_of_address import proof_of_address_agent
 from config import settings
 from metering import MeteredRunner
-from proof_documents.review import review_address, review_payroll
+from proof_documents.review import review_address, review_guarantor, review_payroll
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ TIMEOUT_S = 27   # the backend gives agents 30 s
 _sessions = InMemorySessionService()
 _address_runner = MeteredRunner(agent=proof_of_address_agent, app_name=APP_NAME, session_service=_sessions)
 _payroll_runner = MeteredRunner(agent=payroll_receipt_agent, app_name=APP_NAME, session_service=_sessions)
+_guarantor_runner = MeteredRunner(agent=guarantor_documents_agent, app_name=APP_NAME, session_service=_sessions)
 
 
 def _authorized(x_worker_key: str = Header(default="")) -> None:
@@ -108,12 +110,12 @@ def _decode(document: str) -> tuple[bytes, str]:
     return data, mime
 
 
-async def _read(runner: MeteredRunner, data: bytes, mime: str) -> dict:
+async def _read(runner: MeteredRunner, data: bytes, mime: str, *more: tuple[bytes, str],
+                text_prompt: str = "Lee este documento.") -> dict:
     user_id = f"proof-{uuid.uuid4()}"
     session = await _sessions.create_session(app_name=APP_NAME, user_id=user_id)
-    message = Content(role="user", parts=[
-        Part.from_bytes(data=data, mime_type=mime), Part(text="Lee este documento."),
-    ])
+    images = [Part.from_bytes(data=data, mime_type=mime)] + [Part.from_bytes(data=d, mime_type=m) for d, m in more]
+    message = Content(role="user", parts=[*images, Part(text=text_prompt)])
     text = ""
 
     async def run() -> None:
@@ -154,3 +156,40 @@ async def check_address(req: ProofRequest) -> ProofResponse:
 @router.post("/payroll", response_model=ProofResponse)
 async def check_payroll(req: ProofRequest) -> ProofResponse:
     return await _handle(req, _payroll_runner, review_payroll, payroll_receipt_agent.name)
+
+
+class GuarantorRequest(BaseModel):
+    ineBase64: str = Field(min_length=1, max_length=MAX_BYTES * 4 // 3 + 200)
+    contractBase64: str = Field(min_length=1, max_length=MAX_BYTES * 4 // 3 + 200)
+    expectedName: str = Field(min_length=3, max_length=200)
+    contractFolio: str = Field(min_length=8, max_length=64)
+
+
+class GuarantorResponse(BaseModel):
+    ineName: str                       # as read; the backend refuses the titular's own INE
+    ineNameCheck: str
+    contractNameCheck: str
+    ineInForce: bool
+    folioMatches: bool
+    contractHasSignature: bool
+    signaturesLookAlike: str           # SAME | DIFFERENT | UNCLEAR
+    ineSignatureBox: list[float]       # [x0, y0, x1, y1] 0-1, for the backend's crop
+    contractSignatureBox: list[float]
+    confidence: float
+    agentName: str
+    agentVersion: str = AGENT_VERSION
+
+
+@router.post("/guarantor", response_model=GuarantorResponse)
+async def check_guarantor(req: GuarantorRequest) -> GuarantorResponse:
+    """The aval's INE (image 1) and signed guarantee document (image 2). Checks only; the backend
+    compares the signature crops with OpenCV and decides. Nothing is stored or logged."""
+    ine, ine_mime = _decode(req.ineBase64)
+    contract, contract_mime = _decode(req.contractBase64)
+    if "pdf" in ine_mime or "pdf" in contract_mime:
+        raise HTTPException(415, "photos (JPEG/PNG) are required to compare signatures")
+    doc = await _read(_guarantor_runner, ine, ine_mime, (contract, contract_mime),
+                      text_prompt="Imagen 1: INE. Imagen 2: documento de garantía firmado.")
+    today = datetime.now(timezone(timedelta(hours=-7))).date()   # Hermosillo
+    result = review_guarantor(doc, req.expectedName, req.contractFolio, today)
+    return GuarantorResponse(**result, agentName=guarantor_documents_agent.name)

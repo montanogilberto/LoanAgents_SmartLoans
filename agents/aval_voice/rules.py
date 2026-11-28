@@ -85,16 +85,23 @@ def say_why(applicant: str) -> str:
 
 
 def say_obligation(applicant_first: str) -> str:
-    return (f"Ser aval significa que, si {applicant_first} no paga su préstamo, a usted se le puede pedir ese pago. "
-            "Esta llamada no le obliga a nada: para ser aval tendría que firmar un documento aparte. ¿Queda claro?")
+    # Same message as the aval's page and the SMS (smartloans src/config/gmoRole.ts), user 2026-11-28.
+    return (f"Ser aval significa que, si {applicant_first} no paga su préstamo, usted podría tener que responder por "
+            "esa deuda, de acuerdo con el documento de garantía que firme. Esta llamada no le obliga a pagar ni lo "
+            "convierte en aval. Para ser aval será necesario aceptar expresamente y firmar un documento de garantía "
+            "en físico. ¿Le queda claro?")
 
 
 SAY_DECISION = "¿Está de acuerdo, por su propia voluntad, en que sigamos con el proceso para que sea aval?"
 SAY_UNKNOWN = "Entendido. Se lo comunico al equipo para que lo revise. Disculpe la molestia."
 SAY_RESULT = {
-    ACCEPTS: "Gracias. Queda anotado para que el equipo lo revise; todavía no queda como aval. "
-             "¿Tiene alguna duda o comentario?",
-    DECLINES: "Entendido, no hay ningún problema. Queda anotado. ¿Tiene alguna duda o comentario?",
+    # "Registrada su respuesta", never "confirmado": the call records interest; only a signed guarantee
+    # in physical form creates an obligation (user 2026-11-28).
+    ACCEPTS: "Gracias. Ha quedado registrada su respuesta afirmativa a esta invitación. Esto todavía no lo convierte "
+             "en aval ni genera una obligación de pago. Eso solo podría ocurrir si posteriormente acepta y firma el "
+             "documento de garantía en físico. ¿Tiene alguna duda o comentario?",
+    DECLINES: "Entiendo. Su decisión ha quedado registrada. No tiene ninguna obligación de continuar con este proceso. "
+              "Gracias por su tiempo.",
     UNSURE: "Entendido, no tiene que decidir ahora. El equipo le dará seguimiento. ¿Tiene alguna duda o comentario?",
     DOES_NOT_KNOW: SAY_UNKNOWN,
 }
