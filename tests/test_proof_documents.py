@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import proof_documents_api as api
 from agents.id_document.curp import check_digit
 from proof_documents.matching import match_address, match_name
-from proof_documents.review import monthly_net, review_address, review_payroll
+from proof_documents.review import monthly_net, review_address, review_guarantor, review_payroll
 
 TODAY = date(2026, 11, 24)
 CURP = "LOPA900101MSRPRN0"
@@ -177,3 +177,50 @@ def test_session_is_deleted_even_on_failure(monkeypatch, client):
     monkeypatch.setattr(api, "_address_runner", Boom())
     assert _post(client).status_code == 502
     assert not api._sessions.sessions.get(api.APP_NAME, {}) or not any(api._sessions.sessions[api.APP_NAME].values())
+
+
+# ── Aval: INE + signed guarantee document ──────────────────────────────────────
+GUARANTOR = {"ineName": "LOPEZ RUIZ NALLELY", "ineVigencia": "2021 - 2031", "ineSignatureBox": [700, 100, 850, 400],
+             "contractFolio": "ABCD-1234-EF56-7890-ABCD-1234-EF56-7890", "contractSignerName": "Nallely López Ruiz",
+             "contractHasSignature": True, "contractSignatureBox": [800, 200, 900, 600],
+             "signaturesLookAlike": "SAME", "confidence": 0.9, "issues": []}
+FOLIO = "ABCD1234EF567890ABCD1234EF567890"
+
+
+def test_guarantor_review_checks_name_validity_folio_and_converts_boxes():
+    r = review_guarantor(dict(GUARANTOR), "Nallely López Ruiz", FOLIO, date(2026, 11, 28))
+    assert (r["ineNameCheck"], r["ineInForce"], r["folioMatches"], r["signaturesLookAlike"]) == ("MATCH", True, True, "SAME")
+    assert r["ineSignatureBox"] == [0.1, 0.7, 0.4, 0.85]          # [x0, y0, x1, y1] 0-1
+    assert r["contractSignatureBox"] == [0.2, 0.8, 0.6, 0.9]
+
+
+@pytest.mark.parametrize("change, key, value", [
+    ({"ineName": "PEREZ GOMEZ ANA"}, "ineNameCheck", "MISMATCH"),
+    ({"ineVigencia": "2015 - 2025"}, "ineInForce", False),
+    ({"ineVigencia": ""}, "ineInForce", False),
+    ({"contractFolio": "OTRO"}, "folioMatches", False),
+    ({"contractHasSignature": False}, "signaturesLookAlike", "UNCLEAR"),
+    ({"signaturesLookAlike": "MAYBE"}, "signaturesLookAlike", "UNCLEAR"),
+    ({"ineSignatureBox": [900, 100, 100, 400]}, "ineSignatureBox", []),
+])
+def test_guarantor_review_never_guesses(change, key, value):
+    r = review_guarantor({**GUARANTOR, **change}, "Nallely López Ruiz", FOLIO, date(2026, 11, 28))
+    assert r[key] == value
+
+
+def test_guarantor_route_needs_photos_and_returns_checks(client, monkeypatch):
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+    pdf = base64.b64encode(b"%PDF-1.4 x").decode()
+
+    async def fake(runner, data, mime, *more, text_prompt=""):
+        assert len(more) == 1 and "INE" in text_prompt
+        return dict(GUARANTOR)
+    monkeypatch.setattr(api, "_read", fake)
+    body = {"ineBase64": png, "contractBase64": png, "expectedName": "Nallely López Ruiz", "contractFolio": FOLIO}
+    res = client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"}, json=body)
+    assert res.status_code == 200 and res.json()["folioMatches"] is True
+    assert res.json()["ineName"] == "LOPEZ RUIZ NALLELY"     # the backend compares it with the titular
+    assert res.json()["agentName"] == "guarantor_documents_agent"
+    assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
+                       json={**body, "contractBase64": pdf}).status_code == 415
+    assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "bad"}, json=body).status_code == 401
