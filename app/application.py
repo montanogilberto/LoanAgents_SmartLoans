@@ -9,6 +9,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import identity, loans, transfers
 from collections_api import router as collections_router
 from intake_api import router as intake_router
 from metering import metering_middleware
@@ -98,5 +99,10 @@ def create_app() -> FastAPI:
     app.include_router(proof_documents_router)
     # smartScore (payment capacity, shadow mode). Same rule: off until enabled.
     app.include_router(smart_score_router)
+
+    # Endpoints moved out of main.py, in their original order (see docs/main-refactor-blueprint.md).
+    app.include_router(loans.router)
+    app.include_router(identity.router)
+    app.include_router(transfers.router)
 
     return app

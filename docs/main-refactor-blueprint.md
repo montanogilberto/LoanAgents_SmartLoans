@@ -1,6 +1,6 @@
 # main.py refactor — dependency map and migration blueprint
 
-Status: Phase 0 and Phase 1 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+Status: Phases 0–2 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
 
 Goal: a modular monolith. Same `uvicorn main:app`, same paths, contracts, runners,
 `app_name`s, session keys and in-process state. Moving code and changing code are
@@ -224,7 +224,7 @@ update test imports/patch targets, then `pytest` green + OpenAPI dump identical.
 |---|---|---|---|
 | 0 | Prep | commit WIP; fix the stale negotiation test; OpenAPI snapshot | — |
 | 1 | Infrastructure ✅ | `application.py` (`create_app()`), `core/runtime.py`, `core/media.py`, `schemas/common.py`. Endpoints stay in main.py and import these | none yet: main still imports the runners, `_session_service` and `RecordMatch` because its endpoints use them, so `main.X` keeps resolving to the same objects. Retarget each when its endpoint moves |
-| 2 | Loans + identity + transfers | 3 api modules, `services/loans.py` | test_new_borrower_rate (`_traffic_light`) |
+| 2 | Loans + identity + transfers ✅ | 3 api modules, `services/loans.py` | test_new_borrower_rate (`_traffic_light`) |
 | 3 | POS operations | 4 one-shot endpoints | none |
 | 4 | POS catalog | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
 | 5 | POS support | 5 endpoints | none |
