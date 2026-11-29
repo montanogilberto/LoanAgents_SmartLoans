@@ -224,3 +224,27 @@ def test_guarantor_route_needs_photos_and_returns_checks(client, monkeypatch):
     assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
                        json={**body, "contractBase64": pdf}).status_code == 415
     assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "bad"}, json=body).status_code == 401
+
+
+def test_loan_signature_route_uses_its_own_agent_and_the_same_checks(client, monkeypatch):
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+    pdf = base64.b64encode(b"%PDF-1.4 x").decode()
+    seen = {}
+
+    async def fake(runner, data, mime, *more, text_prompt=""):
+        seen["runner"] = runner
+        assert len(more) == 1 and "prestatario" in text_prompt
+        return {**GUARANTOR, "documentType": seen.get("kind", "PROMISSORY_NOTE")}
+    monkeypatch.setattr(api, "_read", fake)
+    body = {"ineBase64": png, "contractBase64": png, "expectedName": "Nallely López Ruiz", "contractFolio": FOLIO}
+    res = client.post("/proof-documents/loan-signature", headers={"X-Worker-Key": "test-key"}, json=body)
+    assert res.status_code == 200 and res.json()["folioMatches"] is True
+    assert res.json()["documentType"] == "PROMISSORY_NOTE"
+    seen["kind"] = "RECIBO"                                   # anything else the model says → UNKNOWN
+    res = client.post("/proof-documents/loan-signature", headers={"X-Worker-Key": "test-key"}, json=body)
+    assert res.json()["documentType"] == "UNKNOWN"
+    assert res.json()["agentName"] == "loan_signature_documents_agent"
+    assert seen["runner"] is api._loan_signature_runner
+    assert client.post("/proof-documents/loan-signature", headers={"X-Worker-Key": "test-key"},
+                       json={**body, "contractBase64": pdf}).status_code == 415
+    assert client.post("/proof-documents/loan-signature", headers={"X-Worker-Key": "bad"}, json=body).status_code == 401
