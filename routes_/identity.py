@@ -9,9 +9,9 @@ from google.genai.types import Content, Part
 from agents.id_document.clave_elector import clean_clave_elector
 from agents.id_document.curp import clean_curp
 from agents.id_document.ine_ids import clean_ine_ids, clean_vigencia
-from app.core.media import _resolve_image
-from app.core.runtime import _session_service, _strip_json_fences, _face_validation_runner, _id_extraction_runner
-from app.schemas.identity import (
+from modules.media import _resolve_image
+from modules.agent_runtime import _session_service, _strip_json_fences, _face_validation_runner, _id_extraction_runner
+from schemas.identity import (
     ExtractIdFields, ExtractIdRequest, ExtractIdResponse, FaceAsset, FaceValidationCheck, ValidateFaceRequest,
     ValidateFaceResponse,
 )

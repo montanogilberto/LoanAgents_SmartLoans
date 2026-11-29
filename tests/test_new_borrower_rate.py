@@ -1,6 +1,6 @@
 """The analysis follows the app's traffic light (user 2026-11-29): High only with bad history in the
 app (late payments or defaults); otherwise Low/Medium by available credit, never a rate premium."""
-from app.services.loans import _traffic_light
+from modules.loans import _traffic_light
 
 NEW = {"score": 412, "label": "Nuevo", "isNewBorrower": True,
        "inputs": {"totalPayments": 0, "defaults": 0, "latePayments": 0, "activeLoans": 1}}

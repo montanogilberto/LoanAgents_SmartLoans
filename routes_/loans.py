@@ -5,14 +5,14 @@ import uuid
 from fastapi import APIRouter
 from google.genai.types import Content, Part
 
-from app.core.runtime import (
+from modules.agent_runtime import (
     _session_service, _strip_json_fences, _analysis_runner, _contract_runner, _negotiate_runner, _support_runner,
 )
-from app.schemas.loans import (
+from schemas.loans import (
     AnalyzeProposalRequest, AnalyzeProposalResponse, ContractRequest, ContractResponse, NegotiateRequest,
     NegotiateResponse, Recommendation, RiskAssessment,
 )
-from app.services.loans import _traffic_light
+from modules.loans import _traffic_light
 from tools.backend_api import get_available_credit, get_client_loans, get_credit_score
 
 router = APIRouter()

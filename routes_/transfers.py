@@ -7,9 +7,9 @@ from fastapi import APIRouter, HTTPException
 from google.genai.types import Content, Part
 
 from agents.transfer_extraction.reconcile import review_extraction
-from app.core.media import _resolve_image
-from app.core.runtime import _session_service, _strip_json_fences, _evidence_runner, _transfer_extraction_runner
-from app.schemas.transfers import (
+from modules.media import _resolve_image
+from modules.agent_runtime import _session_service, _strip_json_fences, _evidence_runner, _transfer_extraction_runner
+from schemas.transfers import (
     EvidenceCheck, ExtractTransferRequest, ExtractTransferResponse, ValidateTransferEvidenceRequest,
     ValidateTransferEvidenceResponse,
 )
