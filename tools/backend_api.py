@@ -3,6 +3,7 @@ Calls into smartloans_backend's public REST API — this repo never touches
 the database or imports backend Python modules directly, per the
 independent-repo/API-only architecture.
 """
+import json
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -112,7 +113,30 @@ def get_credit_score(client_id: int, company_id: int) -> dict:
         {"score": int, "label": str} or {} if unavailable.
     """
     result = _post("/credit-score", {"clientId": client_id, "companyId": company_id})
-    return result.get("creditScore", {}) if isinstance(result, dict) else {}
+    score = result.get("creditScore", {}) if isinstance(result, dict) else {}
+    # A score served from the backend's cache may carry its breakdown (inputs, isNewBorrower) as a JSON
+    # string; flatten it so every caller sees the same shape as a fresh computation.
+    raw = score.get("breakdown") if isinstance(score, dict) else None
+    if isinstance(raw, str):
+        try:
+            score = {**json.loads(raw), **{k: v for k, v in score.items() if k != "breakdown"}}
+        except ValueError:
+            pass
+    return score
+
+
+def get_available_credit(client_id: int, company_id: int) -> dict:
+    """Fetches the borrower's available credit line in MXN (rule-based, from the backend).
+
+    Args:
+        client_id: The borrower's clientId.
+        company_id: The company scoping the line.
+
+    Returns:
+        {"availableCredit": number, "breakdown": {...}} or {} if unavailable.
+    """
+    result = _post("/credit-score/available-credit", {"clientId": client_id, "companyId": company_id})
+    return result if isinstance(result, dict) and "availableCredit" in result else {}
 
 
 def get_wallet_balance(client_id: int, company_id: int) -> dict:
