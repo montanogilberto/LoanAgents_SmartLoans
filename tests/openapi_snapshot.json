@@ -1,0 +1,5284 @@
+{
+  "components": {
+    "schemas": {
+      "AnalysisSummary": {
+        "properties": {
+          "businessType": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Businesstype",
+            "type": "string"
+          },
+          "readiness": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Readiness",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "AnalysisSummary",
+        "type": "object"
+      },
+      "AnalyzeProposalRequest": {
+        "properties": {
+          "borrowerId": {
+            "title": "Borrowerid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "requestedAmount": {
+            "title": "Requestedamount",
+            "type": "number"
+          },
+          "requestedRate": {
+            "title": "Requestedrate",
+            "type": "number"
+          },
+          "requestedTermMonths": {
+            "title": "Requestedtermmonths",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "borrowerId",
+          "companyId",
+          "requestedAmount",
+          "requestedRate",
+          "requestedTermMonths"
+        ],
+        "title": "AnalyzeProposalRequest",
+        "type": "object"
+      },
+      "AnalyzeProposalResponse": {
+        "properties": {
+          "creditScore": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Creditscore",
+            "type": "object"
+          },
+          "loanHistory": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Loanhistory",
+            "type": "array"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/Recommendation"
+          },
+          "riskAssessment": {
+            "$ref": "#/components/schemas/RiskAssessment"
+          }
+        },
+        "required": [
+          "riskAssessment",
+          "recommendation"
+        ],
+        "title": "AnalyzeProposalResponse",
+        "type": "object"
+      },
+      "AnalyzeRequest": {
+        "properties": {
+          "audioBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiobase64"
+          },
+          "audioMimeType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiomimetype"
+          },
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "es"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "description": "The business owner's website (optional).",
+            "maxLength": 500,
+            "title": "Url",
+            "type": "string"
+          },
+          "visitorId": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Anonymous browser id: counts this visitor's AI tokens.",
+            "title": "Visitorid"
+          }
+        },
+        "title": "AnalyzeRequest",
+        "type": "object"
+      },
+      "BusinessMenuCategory": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BusinessMenuItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BusinessMenuCategory",
+        "type": "object"
+      },
+      "BusinessMenuItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BusinessMenuItem",
+        "type": "object"
+      },
+      "BusinessMenuRequest": {
+        "properties": {
+          "businessName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businessname"
+          },
+          "fileBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filebase64"
+          },
+          "fileName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "mimeType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mimetype"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "BusinessMenuRequest",
+        "type": "object"
+      },
+      "BusinessMenuResponse": {
+        "properties": {
+          "businessType": {
+            "default": "",
+            "title": "Businesstype",
+            "type": "string"
+          },
+          "categories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BusinessMenuCategory"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "itemCount": {
+            "default": 0,
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "questions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "suggestedModules": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestedmodules",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "readable"
+        ],
+        "title": "BusinessMenuResponse",
+        "type": "object"
+      },
+      "Capacity": {
+        "properties": {
+          "availableMonthly": {
+            "title": "Availablemonthly",
+            "type": "number"
+          },
+          "maxInstallmentByFrequency": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Maxinstallmentbyfrequency",
+            "type": "object"
+          },
+          "maxInstallmentMonthly": {
+            "title": "Maxinstallmentmonthly",
+            "type": "number"
+          }
+        },
+        "required": [
+          "availableMonthly",
+          "maxInstallmentMonthly",
+          "maxInstallmentByFrequency"
+        ],
+        "title": "Capacity",
+        "type": "object"
+      },
+      "CapacityRequest": {
+        "properties": {
+          "capRatio": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Capratio",
+            "type": "number"
+          },
+          "debtPaymentsMonthly": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debtpaymentsmonthly"
+          },
+          "declaredMonthlyIncome": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declaredmonthlyincome"
+          },
+          "essentialExpensesMonthly": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Essentialexpensesmonthly"
+          },
+          "explain": {
+            "default": true,
+            "title": "Explain",
+            "type": "boolean"
+          },
+          "loanFrequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WEEKLY",
+                  "FOURTEEN_DAYS",
+                  "SEMI_MONTHLY",
+                  "MONTHLY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loanfrequency"
+          },
+          "policyVersion": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Policyversion",
+            "type": "string"
+          },
+          "requestedInstallment": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestedinstallment"
+          },
+          "verifiedMonthlyIncome": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verifiedmonthlyincome"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "capRatio"
+        ],
+        "title": "CapacityRequest",
+        "type": "object"
+      },
+      "CapacityResponse": {
+        "properties": {
+          "agentName": {
+            "default": "smart_score_agent",
+            "title": "Agentname",
+            "type": "string"
+          },
+          "agentVersion": {
+            "default": "1",
+            "title": "Agentversion",
+            "type": "string"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Capacity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/Factor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "inputsHash": {
+            "title": "Inputshash",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "mode": {
+            "default": "SHADOW",
+            "title": "Mode",
+            "type": "string"
+          },
+          "policyVersion": {
+            "title": "Policyversion",
+            "type": "string"
+          },
+          "rulesVersion": {
+            "title": "Rulesversion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "factors",
+          "capacity",
+          "explanation",
+          "policyVersion",
+          "rulesVersion",
+          "inputsHash"
+        ],
+        "title": "CapacityResponse",
+        "type": "object"
+      },
+      "CashRegisterReviewRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "companyId"
+        ],
+        "title": "CashRegisterReviewRequest",
+        "type": "object"
+      },
+      "CashRegisterReviewResponse": {
+        "properties": {
+          "differenceAmount": {
+            "default": 0.0,
+            "title": "Differenceamount",
+            "type": "number"
+          },
+          "explanation": {
+            "default": "",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "severity": {
+            "default": "none",
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "default": "unavailable",
+            "title": "Status",
+            "type": "string"
+          },
+          "suggestedActions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestedactions",
+            "type": "array"
+          }
+        },
+        "title": "CashRegisterReviewResponse",
+        "type": "object"
+      },
+      "ClientFollowUpSuggestionRequest": {
+        "properties": {
+          "clientId": {
+            "title": "Clientid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientId",
+          "companyId"
+        ],
+        "title": "ClientFollowUpSuggestionRequest",
+        "type": "object"
+      },
+      "ClientFollowUpSuggestionResponse": {
+        "properties": {
+          "reasoning": {
+            "default": "",
+            "title": "Reasoning",
+            "type": "string"
+          },
+          "riskStatus": {
+            "default": "on_track",
+            "title": "Riskstatus",
+            "type": "string"
+          },
+          "suggestedAction": {
+            "default": "",
+            "title": "Suggestedaction",
+            "type": "string"
+          }
+        },
+        "title": "ClientFollowUpSuggestionResponse",
+        "type": "object"
+      },
+      "ContractRequest": {
+        "properties": {
+          "borrowerClientId": {
+            "title": "Borrowerclientid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "lenderClientId": {
+            "title": "Lenderclientid",
+            "type": "integer"
+          },
+          "loanId": {
+            "title": "Loanid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversationId",
+          "loanId",
+          "companyId",
+          "borrowerClientId",
+          "lenderClientId"
+        ],
+        "title": "ContractRequest",
+        "type": "object"
+      },
+      "ContractResponse": {
+        "properties": {
+          "contractId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contractid"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ContractResponse",
+        "type": "object"
+      },
+      "EvidenceCheck": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "CANNOT_ASSESS",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EvidenceCheck",
+        "type": "object"
+      },
+      "ExpenseCategorizeRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "paymentMethod": {
+            "default": "",
+            "title": "Paymentmethod",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "companyId",
+          "description",
+          "total"
+        ],
+        "title": "ExpenseCategorizeRequest",
+        "type": "object"
+      },
+      "ExpenseCategorizeResponse": {
+        "properties": {
+          "anomalyReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomalyreason"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "isAnomaly": {
+            "default": false,
+            "title": "Isanomaly",
+            "type": "boolean"
+          },
+          "suggestedCategory": {
+            "default": "Otro",
+            "title": "Suggestedcategory",
+            "type": "string"
+          }
+        },
+        "title": "ExpenseCategorizeResponse",
+        "type": "object"
+      },
+      "ExtractIdFields": {
+        "properties": {
+          "cic": {
+            "default": "",
+            "title": "Cic",
+            "type": "string"
+          },
+          "claveElector": {
+            "default": "",
+            "title": "Claveelector",
+            "type": "string"
+          },
+          "curp": {
+            "default": "",
+            "title": "Curp",
+            "type": "string"
+          },
+          "domicilio": {
+            "default": "",
+            "title": "Domicilio",
+            "type": "string"
+          },
+          "fechaNacimiento": {
+            "default": "",
+            "title": "Fechanacimiento",
+            "type": "string"
+          },
+          "nombre": {
+            "default": "",
+            "title": "Nombre",
+            "type": "string"
+          },
+          "ocr": {
+            "default": "",
+            "title": "Ocr",
+            "type": "string"
+          },
+          "vigencia": {
+            "default": "",
+            "title": "Vigencia",
+            "type": "string"
+          }
+        },
+        "title": "ExtractIdFields",
+        "type": "object"
+      },
+      "ExtractIdRequest": {
+        "properties": {
+          "imageBackBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagebackbase64"
+          },
+          "imageBackUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagebackurl"
+          },
+          "imageFrontBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagefrontbase64"
+          },
+          "imageFrontUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagefronturl"
+          }
+        },
+        "title": "ExtractIdRequest",
+        "type": "object"
+      },
+      "ExtractIdResponse": {
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/ExtractIdFields"
+          },
+          "lowConfidenceFields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Lowconfidencefields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "ExtractIdResponse",
+        "type": "object"
+      },
+      "ExtractProductLabelRequest": {
+        "properties": {
+          "companyId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companyid"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/ProductPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "photos"
+        ],
+        "title": "ExtractProductLabelRequest",
+        "type": "object"
+      },
+      "ExtractProductLabelResponse": {
+        "properties": {
+          "barCode": {
+            "default": "",
+            "title": "Barcode",
+            "type": "string"
+          },
+          "brand": {
+            "default": "",
+            "title": "Brand",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "existingProduct": {
+            "$ref": "#/components/schemas/RecordMatch",
+            "default": {
+              "candidates": [],
+              "name": "",
+              "score": 0.0,
+              "status": "UNAVAILABLE"
+            }
+          },
+          "expirationDate": {
+            "default": "",
+            "title": "Expirationdate",
+            "type": "string"
+          },
+          "expirationRaw": {
+            "default": "",
+            "title": "Expirationraw",
+            "type": "string"
+          },
+          "isProduct": {
+            "default": false,
+            "title": "Isproduct",
+            "type": "boolean"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "lotNumber": {
+            "default": "",
+            "title": "Lotnumber",
+            "type": "string"
+          },
+          "manufacturer": {
+            "default": "",
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "matchedBy": {
+            "default": "",
+            "title": "Matchedby",
+            "type": "string"
+          },
+          "needsReview": {
+            "default": true,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "netContent": {
+            "default": 0.0,
+            "title": "Netcontent",
+            "type": "number"
+          },
+          "netContentRaw": {
+            "default": "",
+            "title": "Netcontentraw",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "productName": {
+            "default": "",
+            "title": "Productname",
+            "type": "string"
+          },
+          "suggestedName": {
+            "default": "",
+            "title": "Suggestedname",
+            "type": "string"
+          },
+          "unitOfMeasure": {
+            "default": "",
+            "title": "Unitofmeasure",
+            "type": "string"
+          },
+          "unreadableFields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadablefields",
+            "type": "array"
+          },
+          "variant": {
+            "default": "",
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "title": "ExtractProductLabelResponse",
+        "type": "object"
+      },
+      "ExtractTicketRequest": {
+        "properties": {
+          "companyId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companyid"
+          },
+          "ticketBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticketbase64"
+          },
+          "ticketUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticketurl"
+          }
+        },
+        "title": "ExtractTicketRequest",
+        "type": "object"
+      },
+      "ExtractTicketResponse": {
+        "properties": {
+          "cardLast4": {
+            "default": "",
+            "title": "Cardlast4",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "currency": {
+            "default": "MXN",
+            "title": "Currency",
+            "type": "string"
+          },
+          "isPurchaseTicket": {
+            "default": false,
+            "title": "Ispurchaseticket",
+            "type": "boolean"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "itemsTotal": {
+            "default": 0.0,
+            "title": "Itemstotal",
+            "type": "number"
+          },
+          "lineItems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TicketLineItemOut"
+            },
+            "title": "Lineitems",
+            "type": "array"
+          },
+          "merchantName": {
+            "default": "",
+            "title": "Merchantname",
+            "type": "string"
+          },
+          "merchantRfc": {
+            "default": "",
+            "title": "Merchantrfc",
+            "type": "string"
+          },
+          "needsReview": {
+            "default": true,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "paymentMethod": {
+            "default": "",
+            "title": "Paymentmethod",
+            "type": "string"
+          },
+          "paymentType": {
+            "default": "NO_VISIBLE",
+            "title": "Paymenttype",
+            "type": "string"
+          },
+          "paymentTypeRaw": {
+            "default": "",
+            "title": "Paymenttyperaw",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtotal": {
+            "default": 0.0,
+            "title": "Subtotal",
+            "type": "number"
+          },
+          "supplierMatch": {
+            "$ref": "#/components/schemas/RecordMatch",
+            "default": {
+              "candidates": [],
+              "name": "",
+              "score": 0.0,
+              "status": "UNAVAILABLE"
+            }
+          },
+          "tax": {
+            "default": 0.0,
+            "title": "Tax",
+            "type": "number"
+          },
+          "ticketDate": {
+            "default": "",
+            "title": "Ticketdate",
+            "type": "string"
+          },
+          "ticketNumber": {
+            "default": "",
+            "title": "Ticketnumber",
+            "type": "string"
+          },
+          "total": {
+            "default": 0.0,
+            "title": "Total",
+            "type": "number"
+          },
+          "totalMatchesItems": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totalmatchesitems"
+          },
+          "unreadableFields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadablefields",
+            "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ExtractTicketResponse",
+        "type": "object"
+      },
+      "ExtractTransferRequest": {
+        "properties": {
+          "evidenceBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidencebase64"
+          },
+          "evidenceUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidenceurl"
+          }
+        },
+        "title": "ExtractTransferRequest",
+        "type": "object"
+      },
+      "ExtractTransferResponse": {
+        "properties": {
+          "amountMXN": {
+            "default": 0.0,
+            "title": "Amountmxn",
+            "type": "number"
+          },
+          "bankFrom": {
+            "default": "",
+            "title": "Bankfrom",
+            "type": "string"
+          },
+          "claveRastreo": {
+            "default": "",
+            "title": "Claverastreo",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "isTransferReceipt": {
+            "default": false,
+            "title": "Istransferreceipt",
+            "type": "boolean"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "needsReview": {
+            "default": true,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "transferDate": {
+            "default": "",
+            "title": "Transferdate",
+            "type": "string"
+          }
+        },
+        "title": "ExtractTransferResponse",
+        "type": "object"
+      },
+      "FaceAsset": {
+        "description": "One captured asset. URL is preferred for the same reason as\nExtractIdRequest — smartloans_backend has already uploaded every capture to\nthe (public-read) blob container, so fetching server-side avoids\nround-tripping multi-MB media as base64.",
+        "properties": {
+          "base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base64"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "FaceAsset",
+        "type": "object"
+      },
+      "FaceValidationCheck": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "CANNOT_ASSESS",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FaceValidationCheck",
+        "type": "object"
+      },
+      "Factor": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "result",
+          "rule",
+          "value",
+          "reason"
+        ],
+        "title": "Factor",
+        "type": "object"
+      },
+      "GuarantorRequest": {
+        "properties": {
+          "contractBase64": {
+            "maxLength": 13981213,
+            "minLength": 1,
+            "title": "Contractbase64",
+            "type": "string"
+          },
+          "contractFolio": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Contractfolio",
+            "type": "string"
+          },
+          "expectedName": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Expectedname",
+            "type": "string"
+          },
+          "ineBase64": {
+            "maxLength": 13981213,
+            "minLength": 1,
+            "title": "Inebase64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ineBase64",
+          "contractBase64",
+          "expectedName",
+          "contractFolio"
+        ],
+        "title": "GuarantorRequest",
+        "type": "object"
+      },
+      "GuarantorResponse": {
+        "properties": {
+          "agentName": {
+            "title": "Agentname",
+            "type": "string"
+          },
+          "agentVersion": {
+            "default": "1",
+            "title": "Agentversion",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "contractHasSignature": {
+            "title": "Contracthassignature",
+            "type": "boolean"
+          },
+          "contractNameCheck": {
+            "title": "Contractnamecheck",
+            "type": "string"
+          },
+          "contractSignatureBox": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Contractsignaturebox",
+            "type": "array"
+          },
+          "folioMatches": {
+            "title": "Foliomatches",
+            "type": "boolean"
+          },
+          "ineInForce": {
+            "title": "Ineinforce",
+            "type": "boolean"
+          },
+          "ineName": {
+            "title": "Inename",
+            "type": "string"
+          },
+          "ineNameCheck": {
+            "title": "Inenamecheck",
+            "type": "string"
+          },
+          "ineSignatureBox": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Inesignaturebox",
+            "type": "array"
+          },
+          "signaturesLookAlike": {
+            "title": "Signatureslookalike",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ineName",
+          "ineNameCheck",
+          "contractNameCheck",
+          "ineInForce",
+          "folioMatches",
+          "contractHasSignature",
+          "signaturesLookAlike",
+          "ineSignatureBox",
+          "contractSignatureBox",
+          "confidence",
+          "agentName"
+        ],
+        "title": "GuarantorResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LeadIn": {
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companyName": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Companyname",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Email",
+            "type": "string"
+          },
+          "fullName": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Fullname",
+            "type": "string"
+          },
+          "interestArea": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Interestarea",
+            "type": "string"
+          },
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "es"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "leadSource": {
+            "enum": [
+              "ask_factory",
+              "contact_form"
+            ],
+            "title": "Leadsource",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Message",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
+          "privacyConsentAccepted": {
+            "title": "Privacyconsentaccepted",
+            "type": "boolean"
+          },
+          "visitorId": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitorid"
+          },
+          "website": {
+            "default": "",
+            "description": "Honeypot: real people leave it empty.",
+            "maxLength": 200,
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullName",
+          "leadSource",
+          "privacyConsentAccepted"
+        ],
+        "title": "LeadIn",
+        "type": "object"
+      },
+      "LeadUpdate": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "contacted",
+                  "qualified",
+                  "won",
+                  "lost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "LeadUpdate",
+        "type": "object"
+      },
+      "LoanSignatureResponse": {
+        "properties": {
+          "agentName": {
+            "title": "Agentname",
+            "type": "string"
+          },
+          "agentVersion": {
+            "default": "1",
+            "title": "Agentversion",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "contractHasSignature": {
+            "title": "Contracthassignature",
+            "type": "boolean"
+          },
+          "contractNameCheck": {
+            "title": "Contractnamecheck",
+            "type": "string"
+          },
+          "contractSignatureBox": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Contractsignaturebox",
+            "type": "array"
+          },
+          "documentType": {
+            "title": "Documenttype",
+            "type": "string"
+          },
+          "folioMatches": {
+            "title": "Foliomatches",
+            "type": "boolean"
+          },
+          "ineInForce": {
+            "title": "Ineinforce",
+            "type": "boolean"
+          },
+          "ineName": {
+            "title": "Inename",
+            "type": "string"
+          },
+          "ineNameCheck": {
+            "title": "Inenamecheck",
+            "type": "string"
+          },
+          "ineSignatureBox": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Inesignaturebox",
+            "type": "array"
+          },
+          "signaturesLookAlike": {
+            "title": "Signatureslookalike",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ineName",
+          "ineNameCheck",
+          "contractNameCheck",
+          "ineInForce",
+          "folioMatches",
+          "contractHasSignature",
+          "signaturesLookAlike",
+          "ineSignatureBox",
+          "contractSignatureBox",
+          "confidence",
+          "agentName",
+          "documentType"
+        ],
+        "title": "LoanSignatureResponse",
+        "type": "object"
+      },
+      "MatchCandidate": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "default": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "title": "MatchCandidate",
+        "type": "object"
+      },
+      "NegotiateRequest": {
+        "properties": {
+          "borrowerId": {
+            "title": "Borrowerid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "speakerRole": {
+            "default": "borrower",
+            "title": "Speakerrole",
+            "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "conversationId",
+          "borrowerId",
+          "companyId",
+          "message"
+        ],
+        "title": "NegotiateRequest",
+        "type": "object"
+      },
+      "NegotiateResponse": {
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "NegotiateResponse",
+        "type": "object"
+      },
+      "OrderStaleEntry": {
+        "properties": {
+          "ageMinutes": {
+            "title": "Ageminutes",
+            "type": "integer"
+          },
+          "orderId": {
+            "title": "Orderid",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId",
+          "status",
+          "ageMinutes"
+        ],
+        "title": "OrderStaleEntry",
+        "type": "object"
+      },
+      "OrderTriageResponse": {
+        "properties": {
+          "staleOrders": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OrderStaleEntry"
+            },
+            "title": "Staleorders",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "OrderTriageResponse",
+        "type": "object"
+      },
+      "PendingAction": {
+        "properties": {
+          "capability": {
+            "title": "Capability",
+            "type": "string"
+          },
+          "confirmationSummary": {
+            "title": "Confirmationsummary",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "capability",
+          "fields",
+          "confirmationSummary"
+        ],
+        "title": "PendingAction",
+        "type": "object"
+      },
+      "PosAccountingSupportRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "companyId",
+          "message"
+        ],
+        "title": "PosAccountingSupportRequest",
+        "type": "object"
+      },
+      "PosAccountingSupportResponse": {
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "PosAccountingSupportResponse",
+        "type": "object"
+      },
+      "PosClientsSupportRequest": {
+        "properties": {
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientid"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "companyId",
+          "message"
+        ],
+        "title": "PosClientsSupportRequest",
+        "type": "object"
+      },
+      "PosClientsSupportResponse": {
+        "properties": {
+          "pendingAction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "PosClientsSupportResponse",
+        "type": "object"
+      },
+      "PosExpensesSupportRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "companyId",
+          "message"
+        ],
+        "title": "PosExpensesSupportRequest",
+        "type": "object"
+      },
+      "PosExpensesSupportResponse": {
+        "properties": {
+          "pendingAction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "PosExpensesSupportResponse",
+        "type": "object"
+      },
+      "PosIncomeSupportRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "companyId",
+          "message"
+        ],
+        "title": "PosIncomeSupportRequest",
+        "type": "object"
+      },
+      "PosIncomeSupportResponse": {
+        "properties": {
+          "pendingAction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "PosIncomeSupportResponse",
+        "type": "object"
+      },
+      "PosRewardsSupportRequest": {
+        "properties": {
+          "clientId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientid"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "conversationId": {
+            "title": "Conversationid",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "companyId",
+          "message"
+        ],
+        "title": "PosRewardsSupportRequest",
+        "type": "object"
+      },
+      "PosRewardsSupportResponse": {
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "PosRewardsSupportResponse",
+        "type": "object"
+      },
+      "ProductPhoto": {
+        "properties": {
+          "base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base64"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "ProductPhoto",
+        "type": "object"
+      },
+      "ProductWebLookupRequest": {
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "companyId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companyid"
+          },
+          "country": {
+            "default": "MX",
+            "title": "Country",
+            "type": "string"
+          },
+          "currency": {
+            "default": "MXN",
+            "title": "Currency",
+            "type": "string"
+          },
+          "merchantName": {
+            "default": "",
+            "title": "Merchantname",
+            "type": "string"
+          },
+          "ticketName": {
+            "default": "",
+            "title": "Ticketname",
+            "type": "string"
+          }
+        },
+        "title": "ProductWebLookupRequest",
+        "type": "object"
+      },
+      "ProductWebLookupResponse": {
+        "properties": {
+          "brand": {
+            "default": "",
+            "title": "Brand",
+            "type": "string"
+          },
+          "codeConfirmed": {
+            "default": false,
+            "title": "Codeconfirmed",
+            "type": "boolean"
+          },
+          "currency": {
+            "default": "MXN",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "existingProduct": {
+            "$ref": "#/components/schemas/RecordMatch",
+            "default": {
+              "candidates": [],
+              "name": "",
+              "score": 0.0,
+              "status": "UNAVAILABLE"
+            }
+          },
+          "found": {
+            "default": false,
+            "title": "Found",
+            "type": "boolean"
+          },
+          "fullName": {
+            "default": "",
+            "title": "Fullname",
+            "type": "string"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "needsReview": {
+            "default": true,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "netContent": {
+            "default": 0.0,
+            "title": "Netcontent",
+            "type": "number"
+          },
+          "price": {
+            "default": 0.0,
+            "title": "Price",
+            "type": "number"
+          },
+          "productName": {
+            "default": "",
+            "title": "Productname",
+            "type": "string"
+          },
+          "productType": {
+            "default": "",
+            "title": "Producttype",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WebSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "suggestedName": {
+            "default": "",
+            "title": "Suggestedname",
+            "type": "string"
+          },
+          "unitOfMeasure": {
+            "default": "",
+            "title": "Unitofmeasure",
+            "type": "string"
+          },
+          "unitsPerPack": {
+            "default": 1,
+            "title": "Unitsperpack",
+            "type": "integer"
+          },
+          "variant": {
+            "default": "",
+            "title": "Variant",
+            "type": "string"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "title": "ProductWebLookupResponse",
+        "type": "object"
+      },
+      "ProofRequest": {
+        "properties": {
+          "documentBase64": {
+            "maxLength": 13981213,
+            "minLength": 1,
+            "title": "Documentbase64",
+            "type": "string"
+          },
+          "ine": {
+            "$ref": "#/components/schemas/_Ine"
+          },
+          "maxAgeDays": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Maxagedays",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documentBase64",
+          "ine"
+        ],
+        "title": "ProofRequest",
+        "type": "object"
+      },
+      "ProofResponse": {
+        "properties": {
+          "addressParts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Addressparts",
+            "type": "object"
+          },
+          "agentName": {
+            "title": "Agentname",
+            "type": "string"
+          },
+          "agentVersion": {
+            "default": "1",
+            "title": "Agentversion",
+            "type": "string"
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "contentHash": {
+            "title": "Contenthash",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "monthlyNetEstimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthlynetestimate"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "checks",
+          "reasons",
+          "confidence",
+          "fields",
+          "agentName",
+          "contentHash"
+        ],
+        "title": "ProofResponse",
+        "type": "object"
+      },
+      "ProposalCandidate": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "default": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "title": "ProposalCandidate",
+        "type": "object"
+      },
+      "ProposalLine": {
+        "properties": {
+          "action": {
+            "default": "choose",
+            "title": "Action",
+            "type": "string"
+          },
+          "candidates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProposalCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "discount": {
+            "default": 0.0,
+            "title": "Discount",
+            "type": "number"
+          },
+          "index": {
+            "default": 0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "lineTotal": {
+            "default": 0.0,
+            "title": "Linetotal",
+            "type": "number"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "needsReview": {
+            "default": false,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "netContent": {
+            "default": 0.0,
+            "title": "Netcontent",
+            "type": "number"
+          },
+          "productId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productid"
+          },
+          "quantity": {
+            "default": 1.0,
+            "title": "Quantity",
+            "type": "number"
+          },
+          "ticketName": {
+            "default": "",
+            "title": "Ticketname",
+            "type": "string"
+          },
+          "unitCost": {
+            "default": 0.0,
+            "title": "Unitcost",
+            "type": "number"
+          },
+          "unitOfMeasure": {
+            "default": "",
+            "title": "Unitofmeasure",
+            "type": "string"
+          },
+          "unitsPerPack": {
+            "default": 1,
+            "title": "Unitsperpack",
+            "type": "integer"
+          }
+        },
+        "title": "ProposalLine",
+        "type": "object"
+      },
+      "ProposalSupplier": {
+        "properties": {
+          "action": {
+            "default": "choose",
+            "title": "Action",
+            "type": "string"
+          },
+          "candidates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProposalCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "supplierId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplierid"
+          }
+        },
+        "title": "ProposalSupplier",
+        "type": "object"
+      },
+      "Recommendation": {
+        "properties": {
+          "rationale": {
+            "default": "",
+            "title": "Rationale",
+            "type": "string"
+          },
+          "suggestedAmount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestedamount"
+          },
+          "suggestedRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestedrate"
+          },
+          "suggestedTermMonths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestedtermmonths"
+          }
+        },
+        "title": "Recommendation",
+        "type": "object"
+      },
+      "RecordMatch": {
+        "properties": {
+          "candidates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MatchCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "default": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "default": "UNAVAILABLE",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "RecordMatch",
+        "type": "object"
+      },
+      "ReminderRequest": {
+        "properties": {
+          "clientId": {
+            "title": "Clientid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "companyName": {
+            "maxLength": 120,
+            "title": "Companyname",
+            "type": "string"
+          },
+          "contactsToday": {
+            "title": "Contactstoday",
+            "type": "integer"
+          },
+          "firstName": {
+            "maxLength": 60,
+            "title": "Firstname",
+            "type": "string"
+          },
+          "loanId": {
+            "title": "Loanid",
+            "type": "integer"
+          },
+          "optedOut": {
+            "title": "Optedout",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "companyId",
+          "clientId",
+          "loanId",
+          "companyName",
+          "firstName",
+          "contactsToday",
+          "optedOut"
+        ],
+        "title": "ReminderRequest",
+        "type": "object"
+      },
+      "RiskAssessment": {
+        "properties": {
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "reasoning": {
+            "default": "",
+            "title": "Reasoning",
+            "type": "string"
+          },
+          "recommendedRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendedrate"
+          },
+          "riskTier": {
+            "default": "Unknown",
+            "title": "Risktier",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "title": "RiskAssessment",
+        "type": "object"
+      },
+      "ServiceFinderRequest": {
+        "properties": {
+          "conversation": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceFinderTurn"
+            },
+            "title": "Conversation",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversation"
+        ],
+        "title": "ServiceFinderRequest",
+        "type": "object"
+      },
+      "ServiceFinderResponse": {
+        "properties": {
+          "alternatives": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "status": {
+            "enum": [
+              "recommend",
+              "ask",
+              "unsure"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reply"
+        ],
+        "title": "ServiceFinderResponse",
+        "type": "object"
+      },
+      "ServiceFinderTurn": {
+        "properties": {
+          "role": {
+            "enum": [
+              "assistant",
+              "visitor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "ServiceFinderTurn",
+        "type": "object"
+      },
+      "TicketLineItemOut": {
+        "properties": {
+          "code": {
+            "default": "",
+            "title": "Code",
+            "type": "string"
+          },
+          "discount": {
+            "default": 0.0,
+            "title": "Discount",
+            "type": "number"
+          },
+          "lineTotal": {
+            "default": 0.0,
+            "title": "Linetotal",
+            "type": "number"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "needsReview": {
+            "default": false,
+            "title": "Needsreview",
+            "type": "boolean"
+          },
+          "productMatch": {
+            "$ref": "#/components/schemas/RecordMatch",
+            "default": {
+              "candidates": [],
+              "name": "",
+              "score": 0.0,
+              "status": "UNAVAILABLE"
+            }
+          },
+          "quantity": {
+            "default": 1.0,
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unitPrice": {
+            "default": 0.0,
+            "title": "Unitprice",
+            "type": "number"
+          }
+        },
+        "title": "TicketLineItemOut",
+        "type": "object"
+      },
+      "TicketProposal": {
+        "properties": {
+          "lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProposalLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "paymentDate": {
+            "default": "",
+            "title": "Paymentdate",
+            "type": "string"
+          },
+          "paymentMethod": {
+            "default": "",
+            "title": "Paymentmethod",
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/ProposalSupplier",
+            "default": {
+              "action": "choose",
+              "candidates": [],
+              "name": ""
+            }
+          },
+          "ticketTotal": {
+            "default": 0.0,
+            "title": "Tickettotal",
+            "type": "number"
+          }
+        },
+        "title": "TicketProposal",
+        "type": "object"
+      },
+      "TicketVerdict": {
+        "properties": {
+          "ready": {
+            "default": false,
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "title": "TicketVerdict",
+        "type": "object"
+      },
+      "ValidateFaceRequest": {
+        "properties": {
+          "down": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "front": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ineFront": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "right": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaceAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ValidateFaceRequest",
+        "type": "object"
+      },
+      "ValidateFaceResponse": {
+        "properties": {
+          "assetsEvaluated": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Assetsevaluated",
+            "type": "array"
+          },
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FaceValidationCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "failureReasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Failurereasons",
+            "type": "array"
+          },
+          "identityConsistencyScore": {
+            "default": 0.0,
+            "title": "Identityconsistencyscore",
+            "type": "number"
+          },
+          "ineSimilarityScore": {
+            "default": 0.0,
+            "title": "Inesimilarityscore",
+            "type": "number"
+          },
+          "isValid": {
+            "title": "Isvalid",
+            "type": "boolean"
+          },
+          "livenessScore": {
+            "default": 0.0,
+            "title": "Livenessscore",
+            "type": "number"
+          },
+          "observedFeatures": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Observedfeatures",
+            "type": "object"
+          },
+          "overallAssessment": {
+            "default": "",
+            "title": "Overallassessment",
+            "type": "string"
+          },
+          "presentationAttackDetected": {
+            "default": false,
+            "title": "Presentationattackdetected",
+            "type": "boolean"
+          },
+          "recommendedAction": {
+            "default": "REVIEW_MANUALLY",
+            "title": "Recommendedaction",
+            "type": "string"
+          },
+          "riskLevel": {
+            "default": "",
+            "title": "Risklevel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isValid"
+        ],
+        "title": "ValidateFaceResponse",
+        "type": "object"
+      },
+      "ValidateTransferEvidenceRequest": {
+        "properties": {
+          "evidenceBase64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidencebase64"
+          },
+          "evidenceUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidenceurl"
+          },
+          "expectedAmountMXN": {
+            "title": "Expectedamountmxn",
+            "type": "number"
+          },
+          "expectedBankFrom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedbankfrom"
+          },
+          "expectedBeneficiaryName": {
+            "title": "Expectedbeneficiaryname",
+            "type": "string"
+          },
+          "expectedClaveRastreo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedclaverastreo"
+          },
+          "expectedTransferDate": {
+            "title": "Expectedtransferdate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedAmountMXN",
+          "expectedTransferDate",
+          "expectedBeneficiaryName"
+        ],
+        "title": "ValidateTransferEvidenceRequest",
+        "type": "object"
+      },
+      "ValidateTransferEvidenceResponse": {
+        "properties": {
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EvidenceCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "extractedAmount": {
+            "default": "",
+            "title": "Extractedamount",
+            "type": "string"
+          },
+          "extractedBankFrom": {
+            "default": "",
+            "title": "Extractedbankfrom",
+            "type": "string"
+          },
+          "extractedBeneficiaryName": {
+            "default": "",
+            "title": "Extractedbeneficiaryname",
+            "type": "string"
+          },
+          "extractedClaveRastreo": {
+            "default": "",
+            "title": "Extractedclaverastreo",
+            "type": "string"
+          },
+          "extractedTransferDate": {
+            "default": "",
+            "title": "Extractedtransferdate",
+            "type": "string"
+          },
+          "failureReasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Failurereasons",
+            "type": "array"
+          },
+          "isValid": {
+            "title": "Isvalid",
+            "type": "boolean"
+          },
+          "mismatches": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Mismatches",
+            "type": "array"
+          },
+          "overallAssessment": {
+            "default": "",
+            "title": "Overallassessment",
+            "type": "string"
+          },
+          "recommendedAction": {
+            "default": "REVIEW_MANUALLY",
+            "title": "Recommendedaction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isValid"
+        ],
+        "title": "ValidateTransferEvidenceResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VisitIn": {
+        "properties": {
+          "language": {
+            "default": "en",
+            "maxLength": 5,
+            "title": "Language",
+            "type": "string"
+          },
+          "path": {
+            "default": "/",
+            "maxLength": 200,
+            "title": "Path",
+            "type": "string"
+          },
+          "referrer": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Referrer",
+            "type": "string"
+          },
+          "visitorId": {
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "title": "Visitorid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visitorId"
+        ],
+        "title": "VisitIn",
+        "type": "object"
+      },
+      "WebSource": {
+        "properties": {
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "title": "WebSource",
+        "type": "object"
+      },
+      "WhatsAppCommonDoubt": {
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "suggestion": {
+            "default": "",
+            "title": "Suggestion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "WhatsAppCommonDoubt",
+        "type": "object"
+      },
+      "WhatsAppInsightsRequest": {
+        "properties": {
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "endDate": {
+            "title": "Enddate",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "startDate": {
+            "title": "Startdate",
+            "type": "string"
+          },
+          "topicCounts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppInsightsTopicCount"
+            },
+            "title": "Topiccounts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "companyId",
+          "startDate",
+          "endDate",
+          "messages"
+        ],
+        "title": "WhatsAppInsightsRequest",
+        "type": "object"
+      },
+      "WhatsAppInsightsResponse": {
+        "properties": {
+          "commonDoubts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppCommonDoubt"
+            },
+            "title": "Commondoubts",
+            "type": "array"
+          },
+          "messagesAnalyzed": {
+            "default": 0,
+            "title": "Messagesanalyzed",
+            "type": "integer"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "unmetNeeds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmetneeds",
+            "type": "array"
+          }
+        },
+        "title": "WhatsAppInsightsResponse",
+        "type": "object"
+      },
+      "WhatsAppInsightsTopicCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "count"
+        ],
+        "title": "WhatsAppInsightsTopicCount",
+        "type": "object"
+      },
+      "WhatsAppRequest": {
+        "properties": {
+          "clientId": {
+            "title": "Clientid",
+            "type": "integer"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "companyName": {
+            "maxLength": 120,
+            "title": "Companyname",
+            "type": "string"
+          },
+          "firstName": {
+            "maxLength": 60,
+            "title": "Firstname",
+            "type": "string"
+          },
+          "loanId": {
+            "title": "Loanid",
+            "type": "integer"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 10,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "companyId",
+          "clientId",
+          "loanId",
+          "companyName",
+          "firstName",
+          "phone",
+          "message"
+        ],
+        "title": "WhatsAppRequest",
+        "type": "object"
+      },
+      "WhatsAppReservationsRequest": {
+        "properties": {
+          "adReferral": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adreferral"
+          },
+          "branchId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branchid"
+          },
+          "branchName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branchname"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "companyName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companyname"
+          },
+          "customerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customername"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "recentReservation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recentreservation"
+          },
+          "sharedLocation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharedlocation"
+          },
+          "staffMessages": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staffmessages"
+          }
+        },
+        "required": [
+          "companyId",
+          "phone",
+          "message"
+        ],
+        "title": "WhatsAppReservationsRequest",
+        "type": "object"
+      },
+      "WhatsAppReservationsResponse": {
+        "properties": {
+          "conversationStage": {
+            "default": "open",
+            "title": "Conversationstage",
+            "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "pendingAction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "route": {
+            "default": "company",
+            "title": "Route",
+            "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "WhatsAppReservationsResponse",
+        "type": "object"
+      },
+      "_Ine": {
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Address",
+            "type": "string"
+          },
+          "curp": {
+            "default": "",
+            "maxLength": 30,
+            "title": "Curp",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "_Ine",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "LoanAgents SmartLoans",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/analyze-proposal": {
+      "post": {
+        "description": "Smart Score + suggested terms for ONE specific proposal, called by the\nfrontend before a lender accepts. Distinct from /negotiate, whose full\npipeline only ever returns a chat reply and discards the Risk/\nRecommendation structured output — this runs just Risk -> Recommendation\n(no Borrower/Lender/Negotiation synthesis) and returns it directly. The\nraw score breakdown and loan history are fetched straight from the\nbackend, not through the LLM, since they're just data display.",
+        "operationId": "analyze_proposal_analyze_proposal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Proposal"
+      }
+    },
+    "/cash-register/review-closeout": {
+      "post": {
+        "description": "Advisory review of a company's cash register daily summary — flags\nwhether expected vs. physical cash balances. Never opens, closes, or\nadjusts the register itself; that stays a human action in the app.",
+        "operationId": "review_cash_register_closeout_cash_register_review_closeout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashRegisterReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Cash Register Closeout"
+      }
+    },
+    "/clients/follow-up-suggestion": {
+      "post": {
+        "description": "Suggests the next follow-up action and a risk status for one client,\nbased on their follow-up history and loan status. Advisory only — never\ncontacts the client or writes a follow-up record itself.",
+        "operationId": "client_follow_up_suggestion_clients_follow_up_suggestion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientFollowUpSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFollowUpSuggestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Follow Up Suggestion"
+      }
+    },
+    "/collections/reminder-preview": {
+      "post": {
+        "operationId": "reminder_preview_collections_reminder_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reminder Preview Collections Reminder Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reminder Preview"
+      }
+    },
+    "/collections/whatsapp": {
+      "post": {
+        "operationId": "whatsapp_collections_whatsapp_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Whatsapp Collections Whatsapp Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whatsapp"
+      }
+    },
+    "/contract": {
+      "post": {
+        "description": "Runs the Contract Agent once a conversation has reached 'accepted'\nstatus — a one-time terminal action, not something that runs per message.",
+        "operationId": "contract_contract_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Contract"
+      }
+    },
+    "/expenses/categorize": {
+      "post": {
+        "description": "Suggests a category for a new expense and flags likely duplicates or\nunusually high amounts against recent history. Advisory only — never\ncreates or edits the expense itself.",
+        "operationId": "categorize_expense_expenses_categorize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseCategorizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseCategorizeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Categorize Expense"
+      }
+    },
+    "/expenses/extract-ticket": {
+      "post": {
+        "description": "Reads an expense ticket photo and returns merchant, date, total, type of\npayment and per-product lines to pre-fill Nuevo Egreso. Advisory only —\nnever creates the expense. Totals/dates are re-checked in code, and\nanything unreadable or inconsistent comes back in `issues` with\nneedsReview=true rather than as a silently wrong value.",
+        "operationId": "extract_expense_ticket_expenses_extract_ticket_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractTicketResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extract Expense Ticket"
+      }
+    },
+    "/extract-id-fields": {
+      "post": {
+        "description": "Reads a Mexican INE photo (front, optionally back) and extracts KYC\nfields via Gemini vision. smartloans_backend's Azure Document\nIntelligence path reliably fails on the front's watermark-obscured\nfields (Domicilio, CURP, Clave de Elector) — this is the alternative\nfor exactly those fields, and is instructed to return an empty string\nrather than guess whenever a field isn't actually legible.",
+        "operationId": "extract_id_fields_extract_id_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractIdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractIdResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extract Id Fields"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/intake/analyze": {
+      "post": {
+        "operationId": "analyze_intake_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analyze Intake Analyze Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze"
+      }
+    },
+    "/negotiate": {
+      "post": {
+        "description": "Two paths share this endpoint (the backend always calls /negotiate):\n\n- SUPPORT (a `topic` is present, or the speaker is a lender): runs the\n  single Support Agent — cuenta / contratos / legal (GUÍA). Lenders never\n  negotiate against the assistant, so they always get support.\n- NEGOTIATION (borrower, no topic): the full pipeline Risk ->\n  Recommendation -> Borrower -> Lender -> Negotiation; only the final\n  synthesis is returned.",
+        "operationId": "negotiate_negotiate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NegotiateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NegotiateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Negotiate"
+      }
+    },
+    "/orders/triage-summary": {
+      "post": {
+        "description": "Read-only summary of today's orders, flagging any stuck too long in a\nnon-terminal status. Never changes an order's status itself.",
+        "operationId": "orders_triage_summary_orders_triage_summary_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTriageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Orders Triage Summary"
+      }
+    },
+    "/products/extract-label": {
+      "post": {
+        "description": "Reads photos of a physical product (front/back label) and returns brand,\nname, description, barcode, net content and expiration to pre-fill the POS\n\"Nuevo Producto\" form. Advisory only — never creates the product. The\nbarcode check digit, unit and dates are verified in code; anything\nunreadable or inconsistent comes back in `issues` with needsReview=true.",
+        "operationId": "extract_product_label_products_extract_label_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractProductLabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractProductLabelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extract Product Label"
+      }
+    },
+    "/products/web-lookup": {
+      "post": {
+        "description": "Searches the web for the product behind one ticket line (store item code +\nabbreviated description) and returns its full name, brand, content per piece\nand pieces per pack to pre-fill a new product. Advisory only — never creates\nthe product; anything unconfirmed comes back in `issues` with needsReview.",
+        "operationId": "product_web_lookup_products_web_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductWebLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductWebLookupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Web Lookup"
+      }
+    },
+    "/proof-documents/address": {
+      "post": {
+        "operationId": "check_address_proof_documents_address_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Address"
+      }
+    },
+    "/proof-documents/guarantor": {
+      "post": {
+        "description": "The aval's INE (image 1) and signed guarantee document (image 2). Checks only; the backend\ncompares the signature crops with OpenCV and decides. Nothing is stored or logged.",
+        "operationId": "check_guarantor_proof_documents_guarantor_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuarantorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuarantorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Guarantor"
+      }
+    },
+    "/proof-documents/loan-signature": {
+      "post": {
+        "description": "The borrower's INE (image 1) and one hand-signed page of their loan contract or pagaré (image 2).\nSame checks as /guarantor: the backend compares the signature crops with OpenCV and decides.\nNothing is stored or logged.",
+        "operationId": "check_loan_signature_proof_documents_loan_signature_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuarantorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanSignatureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Loan Signature"
+      }
+    },
+    "/proof-documents/payroll": {
+      "post": {
+        "operationId": "check_payroll_proof_documents_payroll_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProofRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Payroll"
+      }
+    },
+    "/signup/business-menu": {
+      "post": {
+        "operationId": "signup_business_menu_signup_business_menu_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessMenuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessMenuResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Signup Business Menu"
+      }
+    },
+    "/signup/service-finder": {
+      "post": {
+        "operationId": "signup_service_finder_signup_service_finder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceFinderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFinderResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Signup Service Finder"
+      }
+    },
+    "/site/admin/leads": {
+      "get": {
+        "operationId": "admin_leads_site_admin_leads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Leads Site Admin Leads Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Leads"
+      }
+    },
+    "/site/admin/leads/{lead_id}": {
+      "patch": {
+        "operationId": "admin_update_lead_site_admin_leads__lead_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "title": "Lead Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Update Lead Site Admin Leads  Lead Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Update Lead"
+      }
+    },
+    "/site/admin/overview": {
+      "get": {
+        "operationId": "admin_overview_site_admin_overview_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Overview Site Admin Overview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Overview"
+      }
+    },
+    "/site/leads": {
+      "post": {
+        "operationId": "create_lead_site_leads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Lead Site Leads Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Lead"
+      }
+    },
+    "/site/stats": {
+      "get": {
+        "operationId": "stats_site_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Stats Site Stats Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stats"
+      }
+    },
+    "/site/usage": {
+      "get": {
+        "operationId": "usage_site_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "visitorId",
+            "required": true,
+            "schema": {
+              "title": "Visitorid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Usage Site Usage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage"
+      }
+    },
+    "/site/visit": {
+      "post": {
+        "operationId": "visit_site_visit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Visit Site Visit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Visit"
+      }
+    },
+    "/smart-score/capacity": {
+      "post": {
+        "operationId": "capacity_smart_score_capacity_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapacityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capacity"
+      }
+    },
+    "/support/pos-accounting": {
+      "post": {
+        "description": "POS 'Soporte' chat, Accounting topic: explains the real trial balance.\nAdvisory only — never posts, edits, or voids a journal entry itself.",
+        "operationId": "support_pos_accounting_support_pos_accounting_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosAccountingSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosAccountingSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Pos Accounting"
+      }
+    },
+    "/support/pos-clients": {
+      "post": {
+        "description": "POS 'Soporte' chat, Clientes topic: helps a cashier/admin through the\nnew-client registration wizard, and can PROPOSE creating a client when\nthe message already gives every required field (see\nagents/pos_clients_support/prompt.py). Never executes the write itself —\nthat's the backend's job, only after explicit confirmation.",
+        "operationId": "support_pos_clients_support_pos_clients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosClientsSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosClientsSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Pos Clients"
+      }
+    },
+    "/support/pos-expenses": {
+      "post": {
+        "description": "POS 'Soporte' chat, Expenses topic: explains recorded expenses using\nreal data. Advisory only — never creates or edits an expense record itself.",
+        "operationId": "support_pos_expenses_support_pos_expenses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosExpensesSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosExpensesSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Pos Expenses"
+      }
+    },
+    "/support/pos-income": {
+      "post": {
+        "description": "POS 'Soporte' chat, Income topic: explains recorded income using real\ndata. Advisory only — never creates or edits an income record itself.",
+        "operationId": "support_pos_income_support_pos_income_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosIncomeSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosIncomeSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Pos Income"
+      }
+    },
+    "/support/pos-rewards": {
+      "post": {
+        "description": "POS 'Soporte' chat, Rewards topic: a CLIENT (not staff) asking about\ntheir own loyalty points balance/history. Advisory only, and the agent\nis instructed to never look up any clientId other than req.clientId.",
+        "operationId": "support_pos_rewards_support_pos_rewards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosRewardsSupportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosRewardsSupportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Pos Rewards"
+      }
+    },
+    "/support/whatsapp-insights": {
+      "post": {
+        "description": "POS \"¿Qué quieren mis clientes?\": summarizes a period of WhatsApp\ncustomer messages for one company — common doubts with a suggested\naction, and needs the business doesn't cover. Advisory, read-only; the\nbackend never stores it or sends it to customers.",
+        "operationId": "support_whatsapp_insights_support_whatsapp_insights_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppInsightsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppInsightsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Whatsapp Insights"
+      }
+    },
+    "/support/whatsapp-reservations": {
+      "post": {
+        "description": "A business's customers chatting on WhatsApp: shows its service catalog\nand free slots, and proposes a CREATE_RESERVATION. smartloans_backend/modules/\nwhatsappReservations.py books it only after the customer's \"sí\".\n\nThe session is keyed by phone so the chat keeps its history. Because it\npersists, a proposal from an earlier turn stays in session.state — so\npendingAction is read from THIS turn's events only, never from state.\n\nKeyed by company + branch + phone: the same customer chatting with two\nbranches (two WhatsApp numbers) gets two separate conversations.",
+        "operationId": "support_whatsapp_reservations_support_whatsapp_reservations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppReservationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppReservationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Whatsapp Reservations"
+      }
+    },
+    "/transfers/extract-evidence": {
+      "post": {
+        "description": "Reads a SPEI receipt to pre-fill the cashier's form. Advisory only: it never\ncredits money, and anything unreadable comes back empty with needsReview=true.",
+        "operationId": "extract_transfer_evidence_transfers_extract_evidence_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractTransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractTransferResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extract Transfer Evidence"
+      }
+    },
+    "/validate-face": {
+      "post": {
+        "description": "Reviews a whole onboarding evidence set at once: the five liveness head\npositions, the presence video, and the INE portrait.\n\nThis is deliberately a second opinion, not a replacement for the on-device\nface-api.js check. That one compares two descriptors and cannot tell a live\nperson from a phone held up to the camera, nor notice that all five \"poses\"\nare the same frame. Sending the whole set to a vision model catches exactly\nthose cross-asset inconsistencies.",
+        "operationId": "validate_face_validate_face_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateFaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateFaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Face"
+      }
+    },
+    "/validate-transfer-evidence": {
+      "post": {
+        "description": "Compares a comprobante photo against the DECLARED transfer details\n(amount/date/bank/beneficiary/clave de rastreo). Advisory only — this\nnever activates a loan; the borrower's own confirmation (D5) still does\nthat. A failure here should route to manual review, not silently pass.",
+        "operationId": "validate_transfer_evidence_validate_transfer_evidence_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateTransferEvidenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateTransferEvidenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Transfer Evidence"
+      }
+    }
+  }
+}

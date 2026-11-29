@@ -62,6 +62,7 @@ def _score_and_report(run_dir: Path, stems: list[str], expected_dir: Path, error
 
 async def _run(args) -> None:
     import main  # heavy import (FastAPI app + all agents); only needed for live runs
+    from agents import ticket_extraction_agent
     from agents.ticket_extraction.prompt import INSTRUCTION
 
     tickets_dir, expected_dir = Path(args.tickets), Path(args.expected)
@@ -75,7 +76,7 @@ async def _run(args) -> None:
     run_dir.mkdir(parents=True)
     _write_json(run_dir / "run.json", {
         "startedAt": datetime.now().isoformat(timespec="seconds"),
-        "model": main.ticket_extraction_agent.model,
+        "model": ticket_extraction_agent.model,
         "promptSha1": hashlib.sha1(INSTRUCTION.encode()).hexdigest()[:10],
         "tickets": [p.name for p in images],
     })

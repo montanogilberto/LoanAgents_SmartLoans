@@ -25,9 +25,12 @@ def test_negotiation_agent_has_backend_tools():
     }
 
 
-def test_root_agent_is_negotiation_agent():
+def test_root_agent_is_orchestrator_ending_in_negotiation():
+    """The root runs the full pipeline; the negotiation agent's synthesis is
+    the last step (what the borrower/lender see)."""
     from agents import root_agent
-    assert root_agent.name == "negotiation_agent"
+    assert root_agent.name == "orchestrator_agent"
+    assert [a.name for a in root_agent.sub_agents][-1] == "negotiation_agent"
 
 
 def test_backend_api_functions_are_pure_http_no_db_imports():
