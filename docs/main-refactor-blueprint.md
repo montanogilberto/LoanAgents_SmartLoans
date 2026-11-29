@@ -203,7 +203,7 @@ Conventions applied:
 - **File names are snake_case**, which differs from the backend's camelCase
   (`customerProofDocuments.py`). This repo's own files are snake_case (`tools/backend_api.py`,
   `agents/whatsapp_reservations/`, `smart_score_api.py`), and the repo's rules win on
-  conflict. Switching to camelCase is a rename-only commit if you prefer it.
+  conflict. Decided 2026-11-29: snake_case stays.
 - **Flat `modules/`**, no subfolders (WhatsApp is three `whatsapp_*.py` files).
 - **A `modules/` file only where there's logic.** 12 endpoints are "build context → run
   agent → map JSON"; those stay whole in their `routes_/` file. Logic modules exist for
