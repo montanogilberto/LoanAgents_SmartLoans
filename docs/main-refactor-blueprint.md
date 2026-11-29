@@ -1,6 +1,6 @@
 # main.py refactor — dependency map and migration blueprint
 
-Status: Phases 0–5 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+Status: Phases 0–6 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
 
 Goal: a modular monolith. Same `uvicorn main:app`, same paths, contracts, runners,
 `app_name`s, session keys and in-process state. Moving code and changing code are
@@ -133,6 +133,11 @@ the split safe. Suggested files (3, not 6 — `routing` alone would be 25 lines)
 - `modules/whatsapp_conversation.py` — the turn (today's endpoint body), the two state
   sets, `_WHATSAPP_SESSION_IDLE_SECONDS`, `_WEEKDAYS_ES`, `_CLIENT_STATUSES`.
 - `routes_/whatsapp.py` — both routes (reservations + insights), calling the above.
+  As built: the reservations turn stays one function in `modules/whatsapp_conversation.py`
+  (its docstring is the OpenAPI description) and `routes_/whatsapp.py` registers it with
+  `router.post(...)(support_whatsapp_reservations)`, so handler, name and docs are unchanged.
+  Live run 2026-11-29, 3 runs: answer 3/3, goodbye closes 3/3, "ok" after close silent 3/3,
+  booking request handled 3/3; slowest turn 4.6 s.
 
 ---
 
@@ -238,7 +243,7 @@ update test imports/patch targets, then `pytest` green + OpenAPI dump identical.
 | 3 | POS operations ✅ | 4 one-shot endpoints | none |
 | 4 | POS catalog ✅ | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
 | 5 | POS support ✅ | 5 endpoints | none |
-| 6 | WhatsApp | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
+| 6 | WhatsApp ✅ | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
 | 7 | Signup | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
 
 **Route order.** From Phase 3 on, a domain whose endpoints weren't next to each other in
