@@ -61,7 +61,8 @@ def _score_and_report(run_dir: Path, stems: list[str], expected_dir: Path, error
 
 
 async def _run(args) -> None:
-    import main  # heavy import (FastAPI app + all agents); only needed for live runs
+    # heavy import (all agents and runners); only needed for live runs
+    from modules.pos_catalog import _build_ticket_response, _extract_ticket_raw
     from agents import ticket_extraction_agent
     from agents.ticket_extraction.prompt import INSTRUCTION
 
@@ -85,13 +86,13 @@ async def _run(args) -> None:
     for image in images:
         print(f"[{len(done) + len(errored) + 1}/{len(images)}] {image.name} ...", flush=True)
         try:
-            raw, parsed = await main._extract_ticket_raw(image.read_bytes())
+            raw, parsed = await _extract_ticket_raw(image.read_bytes())
         except Exception as exc:  # one bad call (quota, network) must not sink the run
             errored.append(image.stem)
             (run_dir / f"{image.stem}.error.txt").write_text(repr(exc), encoding="utf-8")
             print(f"    ERROR: {exc!r}")
             continue
-        final = main._build_ticket_response(parsed).model_dump()
+        final = _build_ticket_response(parsed).model_dump()
         _write_json(run_dir / f"{image.stem}.raw.json", {"raw": raw, "parsed": parsed})
         _write_json(run_dir / f"{image.stem}.final.json", final)
         done.append(image.stem)

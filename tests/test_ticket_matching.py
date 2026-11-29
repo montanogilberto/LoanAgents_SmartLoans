@@ -127,6 +127,8 @@ _FAKE_TICKET = {
 def _client(monkeypatch, suppliers=None, products=None, fail=False, ticket=None):
     from fastapi.testclient import TestClient
     import main
+    from modules import agent_runtime
+    from routes_ import pos_catalog
 
     class Ev:
         content = True
@@ -146,10 +148,11 @@ def _client(monkeypatch, suppliers=None, products=None, fail=False, ticket=None)
             return rows
         return _f
 
-    monkeypatch.setattr(main._ticket_extraction_runner, "run_async", fake_run)
-    monkeypatch.setattr(main._session_service, "get_session", fake_get)
-    monkeypatch.setattr(main, "list_suppliers", lookup(suppliers or SUPPLIERS))
-    monkeypatch.setattr(main, "list_products", lookup(products or PRODUCTS))
+    monkeypatch.setattr(agent_runtime._ticket_extraction_runner, "run_async", fake_run)
+    monkeypatch.setattr(agent_runtime._session_service, "get_session", fake_get)
+    # Patched where the endpoint calls them (routes_/pos_catalog.py), not on main.
+    monkeypatch.setattr(pos_catalog, "list_suppliers", lookup(suppliers or SUPPLIERS))
+    monkeypatch.setattr(pos_catalog, "list_products", lookup(products or PRODUCTS))
     return TestClient(main.app)
 
 
