@@ -21,197 +21,51 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-import httpx
 from collections import defaultdict, deque
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
-from google.adk.runners import Runner  # noqa: F401 — kept for type references
-from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
 
 from agents.id_document.ine_ids import clean_ine_ids, clean_vigencia
 from agents.id_document.curp import clean_curp
 from agents.id_document.clave_elector import clean_clave_elector
 
-from agents import (
-    orchestrator_agent, contract_agent, id_document_agent, face_validation_agent,
-    analysis_agent, evidence_validation_agent, transfer_extraction_agent, cash_register_agent, expense_agent,
-    ticket_extraction_agent, client_followup_agent, order_triage_agent, pos_clients_support_agent,
-    pos_income_support_agent, pos_expenses_support_agent, pos_accounting_support_agent,
-    pos_rewards_support_agent, whatsapp_reservations_agent, product_extraction_agent,
-    product_web_lookup_agent, whatsapp_topic_agent, whatsapp_insights_agent, whatsapp_campaign_agent,
-    service_finder_agent, business_menu_agent,
-)
 from agents.whatsapp_campaign.prompt import runs_campaign
-from agents.support import support_agent
 from agents.whatsapp_topic.prompt import OUTCOMES as WHATSAPP_OUTCOMES, TOPICS as WHATSAPP_TOPICS
 from agents.service_finder.catalog import SERVICES as FINDER_SERVICES, SERVICE_IDS as FINDER_SERVICE_IDS
 from agents.business_menu.catalog import POS_MODULES as MENU_POS_MODULES, MODULE_IDS as MENU_MODULE_IDS
 from agents.business_menu.extract import MAX_FILE_BYTES as MENU_MAX_FILE_BYTES, MenuFileError, file_to_parts as menu_file_to_parts
 from agents.business_intake.website import WebsiteError, fetch_website
 from agents.transfer_extraction.reconcile import review_extraction
-from agents.ticket_extraction.matching import MATCHED, UNAVAILABLE, match_product, match_supplier, parse_pack
+from agents.ticket_extraction.matching import MATCHED, match_product, match_supplier, parse_pack
 from agents.ticket_extraction.proposal import build_proposal, evaluate
 from agents.ticket_extraction.reconcile import normalize_line_items, payment_label, reconcile
 from agents.product_extraction.reconcile import reconcile as reconcile_product_label
 from agents.product_web_lookup.reconcile import reconcile_web_lookup
+from app.application import create_app
+from app.core.media import _resolve_image, _sniff_image_mime
+from app.core.runtime import (
+    _session_service, _get_or_create_pos_session, _strip_json_fences, _run_one_shot_json, _run_one_shot_parts,
+    _negotiate_runner, _support_runner, _contract_runner,
+    _id_extraction_runner, _face_validation_runner, _analysis_runner,
+    _transfer_extraction_runner, _evidence_runner, _cash_register_runner,
+    _expense_runner, _ticket_extraction_runner, _product_extraction_runner,
+    _product_web_lookup_runner, _client_followup_runner, _order_triage_runner,
+    _pos_clients_support_runner, _pos_income_support_runner, _pos_expenses_support_runner,
+    _pos_accounting_support_runner, _pos_rewards_support_runner, _whatsapp_reservations_runner,
+    _whatsapp_campaign_runner, _whatsapp_topic_runner, _business_menu_runner,
+    _service_finder_runner, _whatsapp_insights_runner,
+)
+from app.schemas.common import PendingAction, RecordMatch
 from config.settings import PORT
-from intake_api import router as intake_router
-from site_commercial.routes import router as site_router
-from voice.twilio_bridge import router as voice_router
-from voice.collections_bridge import router as collections_voice_router
-from voice.aval_bridge import router as aval_voice_router
-from collections_api import router as collections_router
-from proof_documents_api import router as proof_documents_router
-from smart_score_api import router as smart_score_router
-from metering import MeteredRunner, metering_middleware
 from tools.backend_api import get_available_credit, get_credit_score, get_client_loans, list_products, list_suppliers
 from tools.operational_notices import context_notices, fetch_active_notices
 
 logger = logging.getLogger(__name__)
 
-# Without a handler only WARNING+ reached the Azure log (Python's last-resort handler), so the
-# voice calls' "[aval] call finished {...}" summary never showed (2026-11-28). INFO for our voice
-# bridges only: library INFO (httpx URLs, ADK requests) can carry keys or conversation text.
-logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-logging.getLogger("voice").setLevel(logging.INFO)
-
-app = FastAPI(title="LoanAgents SmartLoans")
-
-# Bills each agent run's real token usage to the request's company (see metering.py).
-app.middleware("http")(metering_middleware)
-
-# --------------------------------------------------
-# CORS configuration
-# --------------------------------------------------
-# /negotiate and /contract are called server-to-server by smartloans_backend,
-# which needs no CORS. /extract-id-fields is different: the Ionic app calls it
-# straight from the WebView, whose origin is https://localhost on Android and
-# capacitor://localhost on iOS. Without this the browser blocks the preflight
-# and the call fails as "TypeError: Failed to fetch" before it ever leaves the
-# device. Mirrors the origin list in smartloans_backend/main.py.
-origins = [
-    # Local development / Capacitor WebView
-    "http://localhost",
-    "https://localhost",
-    "http://localhost:3000",
-    "http://localhost:8000",
-    "http://localhost:8100",
-    "http://localhost:5173",
-    "capacitor://localhost",
-    "ionic://localhost",
-
-    # Azure Static Web Apps / Production
-    "https://wonderful-island-0e351d910.5.azurestaticapps.net",
-    "https://delightful-river-039129e0f.5.azurestaticapps.net",
-    "https://mango-smoke-0323ed91e.3.azurestaticapps.net",
-    "https://proud-grass-09761cb1e.1.azurestaticapps.net",
-    "https://ashy-ground-041405f1e.7.azurestaticapps.net",
-    # SmartLoans site (signup service finder)
-    "https://orange-sand-02bfe2210.7.azurestaticapps.net",
-
-    # Custom domain
-    "https://www.rpmtoolsmx.com",
-
-    # GMO Ecosystem website ("Ask the Factory", visits, leads — intake_api.py,
-    # site_commercial/) and its local dev server
-    "https://www.gmoecosystem.com",
-    "https://gmoecosystem.com",
-    "https://kind-coast-035f5401e.5.azurestaticapps.net",
-    "http://localhost:8080",
-
-    # Backend API (server-to-server)
-    "https://smartloansbackend.azurewebsites.net",
-]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-# GMO Ecosystem website: Business Intake chat + visit counter, AI token allowance,
-# leads and lead follow-up (see intake_api.py and site_commercial/).
-app.include_router(intake_router)
-app.include_router(site_router)
-# Live phone calls: Twilio Media Streams <-> Gemini Live (voice/twilio_bridge.py).
-app.include_router(voice_router)
-# Loan collections: each refuses everything until its own secret is set.
-app.include_router(collections_voice_router)
-app.include_router(collections_router)
-# Calls to a proposed aval: off until AVAL_CALL_SECRET is set.
-app.include_router(aval_voice_router)
-# Comprobante de domicilio / nómina vs INE. Same rule: off until enabled.
-app.include_router(proof_documents_router)
-# smartScore (payment capacity, shadow mode). Same rule: off until enabled.
-app.include_router(smart_score_router)
-
-
-def _strip_json_fences(text: str) -> str:
-    """Gemini occasionally wraps JSON output in ```json ... ``` fences
-    despite being told not to — strip them before json.loads()."""
-    stripped = text.strip()
-    if stripped.startswith("```"):
-        stripped = stripped.split("\n", 1)[-1]
-        if stripped.endswith("```"):
-            stripped = stripped[: -3]
-    return stripped.strip()
-
-_session_service = InMemorySessionService()
-
-
-async def _get_or_create_pos_session(app_name: str, user_id: str, session_id: str, initial_state: dict):
-    """POS 'Soporte' topics key session_id by conversationId (not a fresh
-    uuid4 per call) so ADK's own session history carries a cashier's
-    multi-turn message across separate HTTP requests — e.g. "quiero
-    registrar un ingreso" -> agent asks for the product -> cashier answers
-    -> agent asks for payment method -> etc. Without this, each /support/
-    pos-* call started a brand-new session with zero memory of anything
-    said before (see tools/pending_actions.py's docstring — this is the
-    fix that docstring flagged as separate future work). In-process only,
-    same InMemorySessionService durability tradeoff already accepted for
-    _PENDING_ACTIONS in the backend: a restart loses an in-progress
-    multi-turn gather, and the cashier just starts over."""
-    existing = await _session_service.get_session(app_name=app_name, user_id=user_id, session_id=session_id)
-    if existing is not None:
-        return existing
-    return await _session_service.create_session(
-        app_name=app_name, user_id=user_id, session_id=session_id, state=initial_state,
-    )
-_negotiate_runner = MeteredRunner(agent=orchestrator_agent, app_name="loan_agents", session_service=_session_service)
-_support_runner = MeteredRunner(agent=support_agent, app_name="loan_agents_support", session_service=_session_service)
-_contract_runner = MeteredRunner(agent=contract_agent, app_name="loan_agents_contract", session_service=_session_service)
-_id_extraction_runner = MeteredRunner(agent=id_document_agent, app_name="loan_agents_id", session_service=_session_service)
-_face_validation_runner = MeteredRunner(agent=face_validation_agent, app_name="loan_agents_face", session_service=_session_service)
-_analysis_runner = MeteredRunner(agent=analysis_agent, app_name="loan_agents_analysis", session_service=_session_service)
-_transfer_extraction_runner = MeteredRunner(agent=transfer_extraction_agent, app_name="loan_agents_transfer", session_service=_session_service)
-_evidence_runner = MeteredRunner(agent=evidence_validation_agent, app_name="loan_agents_evidence", session_service=_session_service)
-_cash_register_runner = MeteredRunner(agent=cash_register_agent, app_name="loan_agents_cash_register", session_service=_session_service)
-_expense_runner = MeteredRunner(agent=expense_agent, app_name="loan_agents_expense", session_service=_session_service)
-_ticket_extraction_runner = MeteredRunner(agent=ticket_extraction_agent, app_name="loan_agents_ticket", session_service=_session_service)
-_product_extraction_runner = MeteredRunner(agent=product_extraction_agent, app_name="loan_agents_product", session_service=_session_service)
-_product_web_lookup_runner = MeteredRunner(agent=product_web_lookup_agent, app_name="loan_agents_product_web", session_service=_session_service)
-_client_followup_runner = MeteredRunner(agent=client_followup_agent, app_name="loan_agents_client_followup", session_service=_session_service)
-_order_triage_runner = MeteredRunner(agent=order_triage_agent, app_name="loan_agents_order_triage", session_service=_session_service)
-_pos_clients_support_runner = MeteredRunner(agent=pos_clients_support_agent, app_name="loan_agents_pos_clients_support", session_service=_session_service)
-_pos_income_support_runner = MeteredRunner(agent=pos_income_support_agent, app_name="loan_agents_pos_income_support", session_service=_session_service)
-_pos_expenses_support_runner = MeteredRunner(agent=pos_expenses_support_agent, app_name="loan_agents_pos_expenses_support", session_service=_session_service)
-_pos_accounting_support_runner = MeteredRunner(agent=pos_accounting_support_agent, app_name="loan_agents_pos_accounting_support", session_service=_session_service)
-_pos_rewards_support_runner = MeteredRunner(agent=pos_rewards_support_agent, app_name="loan_agents_pos_rewards_support", session_service=_session_service)
-_whatsapp_reservations_runner = MeteredRunner(agent=whatsapp_reservations_agent, app_name="loan_agents_whatsapp_reservations", session_service=_session_service)
-# Same app_name and session as the company agent: the route picks one of the two
-# per message and both read the same chat history.
-_whatsapp_campaign_runner = MeteredRunner(agent=whatsapp_campaign_agent, app_name="loan_agents_whatsapp_reservations", session_service=_session_service)
-_whatsapp_topic_runner = MeteredRunner(agent=whatsapp_topic_agent, app_name="loan_agents_whatsapp_topic", session_service=_session_service)
-_business_menu_runner = MeteredRunner(agent=business_menu_agent, app_name="loan_agents_business_menu", session_service=_session_service)
-_service_finder_runner = MeteredRunner(agent=service_finder_agent, app_name="loan_agents_service_finder", session_service=_session_service)
-_whatsapp_insights_runner = MeteredRunner(agent=whatsapp_insights_agent, app_name="loan_agents_whatsapp_insights", session_service=_session_service)
+app = create_app()
 
 
 class NegotiateRequest(BaseModel):
@@ -520,26 +374,6 @@ class ExtractIdFields(BaseModel):
 class ExtractIdResponse(BaseModel):
     fields: ExtractIdFields
     lowConfidenceFields: list[str] = []
-
-
-def _decode_image(image_base64: str) -> bytes:
-    data = image_base64.split(",", 1)[1] if image_base64.startswith("data:") else image_base64
-    return base64.b64decode(data)
-
-
-async def _fetch_image_bytes(url: str) -> bytes:
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        return resp.content
-
-
-async def _resolve_image(url: str | None, image_base64: str | None) -> bytes | None:
-    if url:
-        return await _fetch_image_bytes(url)
-    if image_base64:
-        return _decode_image(image_base64)
-    return None
 
 
 @app.post("/extract-id-fields", response_model=ExtractIdResponse)
@@ -1064,24 +898,6 @@ class ExtractTicketRequest(BaseModel):
     companyId: int | None = None
 
 
-class MatchCandidate(BaseModel):
-    id: int | None = None
-    name: str = ""
-    score: float = 0.0
-
-
-class RecordMatch(BaseModel):
-    # MATCHED: one clear existing record, id/name set.
-    # AMBIGUOUS: plausible candidates, user must pick one.
-    # NEW: nothing plausible — offer "Nuevo proveedor" / "Agregar producto".
-    # UNAVAILABLE: no companyId, nothing to match, or the backend lookup failed.
-    status: str = UNAVAILABLE
-    id: int | None = None
-    name: str = ""
-    score: float = 0.0
-    candidates: list[MatchCandidate] = []
-
-
 class TicketLineItemOut(BaseModel):
     code: str = ""             # store item code printed with the line ("" if none)
     name: str = ""             # description without that code
@@ -1172,14 +988,6 @@ class ExtractTicketResponse(BaseModel):
     # the POS only displays it and applies the person's edits.
     proposal: TicketProposal | None = None
     verdict: TicketVerdict | None = None
-
-
-def _sniff_image_mime(data: bytes) -> str:
-    if data.startswith(b"\x89PNG"):
-        return "image/png"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return "image/jpeg"
 
 
 def _build_ticket_response(
@@ -1589,12 +1397,6 @@ class PosClientsSupportRequest(BaseModel):
     companyId: int
     message: str
     clientId: int | None = None
-
-
-class PendingAction(BaseModel):
-    capability: str
-    fields: dict
-    confirmationSummary: str
 
 
 class PosClientsSupportResponse(BaseModel):
@@ -2086,32 +1888,6 @@ _WHATSAPP_SESSION_IDLE_SECONDS = 6 * 60 * 60
 _WHATSAPP_TOPIC_TIMEOUT_SECONDS = 10
 
 
-async def _run_one_shot_json(runner, app_name: str, output_key: str, payload: dict) -> dict:
-    """Runs a no-tools agent once on a throwaway session and parses its JSON
-    output. The session is deleted afterwards — these run per WhatsApp
-    message, and InMemorySessionService would otherwise keep every one."""
-    # One fixed user id: InMemorySessionService keeps an (empty) dict per user
-    # id even after its last session is deleted.
-    user_id = app_name
-    session = await _session_service.create_session(
-        app_name=app_name, user_id=user_id, session_id=str(uuid.uuid4()), state={output_key: ""})
-    try:
-        message = Content(role="user", parts=[Part(text=json.dumps(payload, ensure_ascii=False))])
-        raw = ""
-        async for event in runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content and event.content.parts:
-                text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False)).strip()
-                if text:
-                    raw = text
-        try:
-            result = json.loads(_strip_json_fences(raw)) if raw else {}
-        except json.JSONDecodeError:
-            result = {}
-        return result if isinstance(result, dict) else {}
-    finally:
-        await _session_service.delete_session(app_name=app_name, user_id=user_id, session_id=session.id)
-
-
 async def _classify_whatsapp_message(message: str, previous_reply: str | None) -> dict:
     """{"topic", "outcome"} for one customer message, each None when the
     classifier failed, timed out or answered something off the list."""
@@ -2530,29 +2306,6 @@ class BusinessMenuResponse(BaseModel):
     itemCount: int = 0
     suggestedModules: list[str] = []
     questions: list[str] = []
-
-
-async def _run_one_shot_parts(runner, app_name: str, output_key: str, parts: list) -> dict:
-    """Like _run_one_shot_json, for multimodal input (a document/image Part
-    next to the JSON context)."""
-    user_id = app_name
-    session = await _session_service.create_session(
-        app_name=app_name, user_id=user_id, session_id=str(uuid.uuid4()), state={output_key: ""})
-    try:
-        raw = ""
-        async for event in runner.run_async(user_id=user_id, session_id=session.id,
-                                            new_message=Content(role="user", parts=parts)):
-            if event.is_final_response() and event.content and event.content.parts:
-                text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False)).strip()
-                if text:
-                    raw = text
-        try:
-            result = json.loads(_strip_json_fences(raw)) if raw else {}
-        except json.JSONDecodeError:
-            result = {}
-        return result if isinstance(result, dict) else {}
-    finally:
-        await _session_service.delete_session(app_name=app_name, user_id=user_id, session_id=session.id)
 
 
 def _business_menu_response(result: dict) -> BusinessMenuResponse:

@@ -1,7 +1,6 @@
 # main.py refactor — dependency map and migration blueprint
 
-Status: proposal, nothing moved yet (2026-11-29). Line numbers are `main.py` as of
-`e48246b` **plus the uncommitted `_traffic_light` change** (2,694 lines).
+Status: Phase 0 and Phase 1 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
 
 Goal: a modular monolith. Same `uvicorn main:app`, same paths, contracts, runners,
 `app_name`s, session keys and in-process state. Moving code and changing code are
@@ -61,7 +60,7 @@ Mounted routers (lines 141–153, order matters only for overlapping paths — t
 none): `intake_router`, `site_router`, `voice_router`, `collections_voice_router`,
 `collections_router`, `aval_voice_router`, `proof_documents_router`, `smart_score_router`.
 
-**25 runners, 24 distinct app_names** — the campaign runner deliberately shares
+**26 runners, 25 distinct app_names** — the campaign runner deliberately shares
 `loan_agents_whatsapp_reservations` with the company runner (same chat history).
 
 ---
@@ -73,8 +72,8 @@ These decide where files go. Anything used by 2+ domains goes to `app/core` or
 
 | Symbol | Line | Used by | Goes to |
 |---|---|---|---|
-| `_session_service` | 166 | every endpoint, 25 runners, tests (`.sessions`) | `app/core/runtime.py` — **one instance** |
-| 25 `MeteredRunner`s | 187–214 | one endpoint each (WA has 2) | `app/core/runtime.py` |
+| `_session_service` | 166 | every endpoint, 26 runners, tests (`.sessions`) | `app/core/runtime.py` — **one instance** |
+| 26 `MeteredRunner`s | 187–214 | one endpoint each (WA has 2) | `app/core/runtime.py` |
 | `_get_or_create_pos_session` | 169 | 5 POS support + WhatsApp | `app/core/runtime.py` |
 | `_run_one_shot_json` | 2089 | WA classifier, WA insights, service finder | `app/core/runtime.py` |
 | `_run_one_shot_parts` | 2535 | business menu | `app/core/runtime.py` |
@@ -169,7 +168,7 @@ category 3 and turn `main.py` back into a junk drawer.
 main.py                       from app.application import create_app; app = create_app()
 app/
   application.py              logging config, FastAPI, metering middleware, CORS, all include_router
-  core/runtime.py             session service, 25 runners, session + one-shot helpers, _strip_json_fences
+  core/runtime.py             session service, 26 runners, session + one-shot helpers, _strip_json_fences
   core/media.py               image decode/fetch/resolve, mime sniff
   schemas/common.py           PendingAction, RecordMatch, MatchCandidate
   schemas/<domain>.py         one per api module
@@ -224,13 +223,17 @@ update test imports/patch targets, then `pytest` green + OpenAPI dump identical.
 | # | Phase | Moves | Tests to retarget |
 |---|---|---|---|
 | 0 | Prep | commit WIP; fix the stale negotiation test; OpenAPI snapshot | — |
-| 1 | Infrastructure | `application.py`, `core/runtime.py`, `core/media.py`, `schemas/common.py`; main.py → 5 lines | every `main._*_runner`, `main._session_service` → `app.core.runtime`; `main.app` unchanged |
+| 1 | Infrastructure ✅ | `application.py` (`create_app()`), `core/runtime.py`, `core/media.py`, `schemas/common.py`. Endpoints stay in main.py and import these | none yet: main still imports the runners, `_session_service` and `RecordMatch` because its endpoints use them, so `main.X` keeps resolving to the same objects. Retarget each when its endpoint moves |
 | 2 | Loans + identity + transfers | 3 api modules, `services/loans.py` | test_new_borrower_rate (`_traffic_light`) |
 | 3 | POS operations | 4 one-shot endpoints | none |
 | 4 | POS catalog | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
 | 5 | POS support | 5 endpoints | none |
 | 6 | WhatsApp | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
 | 7 | Signup | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
+
+**Logger names.** Endpoints log through `logging.getLogger(__name__)`, so today every line is
+`main: …`. A module that takes over an endpoint should use `logging.getLogger("main")` so
+Azure log searches keep working; renaming loggers is a separate, deliberate change.
 
 Phase 6 also needs the CLAUDE.md live run: drive `/support/whatsapp-reservations` with
 `TestClient` against Gemini through a few real conversations, ≥3 runs, same hit rate
