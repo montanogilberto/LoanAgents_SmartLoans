@@ -73,6 +73,12 @@ from tools.operational_notices import context_notices, fetch_active_notices
 
 logger = logging.getLogger(__name__)
 
+# Without a handler only WARNING+ reached the Azure log (Python's last-resort handler), so the
+# voice calls' "[aval] call finished {...}" summary never showed (2026-11-28). INFO for our voice
+# bridges only: library INFO (httpx URLs, ADK requests) can carry keys or conversation text.
+logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("voice").setLevel(logging.INFO)
+
 app = FastAPI(title="LoanAgents SmartLoans")
 
 # Bills each agent run's real token usage to the request's company (see metering.py).

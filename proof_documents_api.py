@@ -27,6 +27,7 @@ from google.genai.types import Content, Part
 from pydantic import BaseModel, Field
 
 from agents.guarantor_documents import guarantor_documents_agent
+from agents.loan_signature_documents import loan_signature_documents_agent
 from agents.payroll_receipt import payroll_receipt_agent
 from agents.proof_of_address import proof_of_address_agent
 from config import settings
@@ -44,6 +45,7 @@ _sessions = InMemorySessionService()
 _address_runner = MeteredRunner(agent=proof_of_address_agent, app_name=APP_NAME, session_service=_sessions)
 _payroll_runner = MeteredRunner(agent=payroll_receipt_agent, app_name=APP_NAME, session_service=_sessions)
 _guarantor_runner = MeteredRunner(agent=guarantor_documents_agent, app_name=APP_NAME, session_service=_sessions)
+_loan_signature_runner = MeteredRunner(agent=loan_signature_documents_agent, app_name=APP_NAME, session_service=_sessions)
 
 
 def _authorized(x_worker_key: str = Header(default="")) -> None:
@@ -193,3 +195,25 @@ async def check_guarantor(req: GuarantorRequest) -> GuarantorResponse:
     today = datetime.now(timezone(timedelta(hours=-7))).date()   # Hermosillo
     result = review_guarantor(doc, req.expectedName, req.contractFolio, today)
     return GuarantorResponse(**result, agentName=guarantor_documents_agent.name)
+
+
+class LoanSignatureResponse(GuarantorResponse):
+    documentType: str                  # LOAN_CONTRACT | PROMISSORY_NOTE | UNKNOWN, as the agent read it
+
+
+@router.post("/loan-signature", response_model=LoanSignatureResponse)
+async def check_loan_signature(req: GuarantorRequest) -> LoanSignatureResponse:
+    """The borrower's INE (image 1) and one hand-signed page of their loan contract or pagaré (image 2).
+    Same checks as /guarantor: the backend compares the signature crops with OpenCV and decides.
+    Nothing is stored or logged."""
+    ine, ine_mime = _decode(req.ineBase64)
+    page, page_mime = _decode(req.contractBase64)
+    if "pdf" in ine_mime or "pdf" in page_mime:
+        raise HTTPException(415, "photos (JPEG/PNG) are required to compare signatures")
+    doc = await _read(_loan_signature_runner, ine, ine_mime, (page, page_mime),
+                      text_prompt="Imagen 1: INE. Imagen 2: contrato o pagaré firmado por el prestatario.")
+    today = datetime.now(timezone(timedelta(hours=-7))).date()   # Hermosillo
+    result = review_guarantor(doc, req.expectedName, req.contractFolio, today)
+    kind = doc.get("documentType")
+    return LoanSignatureResponse(**result, agentName=loan_signature_documents_agent.name,
+                                 documentType=kind if kind in ("LOAN_CONTRACT", "PROMISSORY_NOTE") else "UNKNOWN")

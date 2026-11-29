@@ -43,10 +43,12 @@ class LiveGemini(Gemini):
             yield deliver_tool_calls_now(connection, live_state.hear)
 
 
-async def _heard(session_id, since: float, fallback: str, ok) -> str:
-    """What the person said since `since`, waiting a moment until ok(text)."""
+async def _heard(session_id, since: float, ok) -> str:
+    """What the bridge heard the person say since `since`, waiting a moment until ok(text).
+    Fail-closed (review 2026-11-28, P1): outside a live call there is no evidence, and the model's
+    own account of the words never counts."""
     if not live_state.is_live(session_id):
-        return fallback
+        return ""
     deadline = time.monotonic() + _TRANSCRIPT_WAIT_S
     while True:
         text = live_state.customer_text_since(session_id, since)
@@ -76,7 +78,7 @@ async def confirm_guarantor_identity(what_they_said: str, tool_context: ToolCont
     state = tool_context.state
     name, sid = state.get("aval_guarantor_name"), live_state.session_id_of(tool_context)
     # The whole call counts: the agent never says the surname.
-    heard = await _heard(sid, 0.0, what_they_said, lambda t: rules.says_full_name(t, name))
+    heard = await _heard(sid, 0.0, lambda t: rules.says_full_name(t, name))
     if not rules.says_full_name(heard, name):
         if _may_wait(state, "aval_identity_waits", sid):
             return {"confirmed": False, "retry": True, "say": "Un momento, por favor.",
@@ -112,9 +114,8 @@ async def record_answer(question: str, answer: str, their_words: str, tool_conte
         return {"recorded": False, "error": "already recorded"}
 
     since = live_state.question_asked_at(sid)
-    need_yes = answer == "yes" and question != "relationship"
-    ok = rules.clear_yes if need_yes else (lambda t: bool(rules.words(t)))
-    heard = await _heard(sid, since, their_words, ok)
+    ok = _evidence(question, answer)
+    heard = await _heard(sid, since, ok)
     if not ok(heard):
         if not rules.words(heard) and _may_wait(state, f"aval_waits_{question}", sid):
             return {"recorded": False, "retry": True, "say": "Un momento, por favor.",
@@ -130,8 +131,8 @@ async def record_answer(question: str, answer: str, their_words: str, tool_conte
     done[question] = answer
     state["aval_answers"] = done
     if question == "relationship":
-        state["aval_relationship"] = rules.relationship_check(
-            state.get("aval_declared_relationship"), f"{heard} {their_words}")
+        # What the person said, never the model's words (review 2026-11-28, P3).
+        state["aval_relationship"] = rules.relationship_check(state.get("aval_declared_relationship"), heard)
         if answer == "no":
             return _finish(rules.DOES_NOT_KNOW, tool_context)
         if answer == "unsure":
@@ -150,6 +151,25 @@ async def record_answer(question: str, answer: str, their_words: str, tool_conte
         live_state.mark_question(sid)
         return {"recorded": True, "say": rules.SAY_DECISION}
     return _finish({"yes": rules.ACCEPTS, "no": rules.DECLINES}.get(answer, rules.UNSURE), tool_context)
+
+
+def _evidence(question: str, answer: str):
+    """What the transcript must show for the model's answer to be recorded (review 2026-11-28, P2/P3).
+    A mismatch is asked again once and then recorded as "unsure": silence or a contradiction never
+    becomes a yes, a no, or knowing the applicant."""
+    def said(t):
+        return bool(rules.words(t))
+    if answer == "unsure":
+        return said
+    if question == "relationship":
+        if answer == "yes":
+            return lambda t: said(t) and not rules.denies_knowing(t) and not rules.clear_no(t)
+        return lambda t: rules.denies_knowing(t) or rules.clear_no(t)
+    if answer == "yes":
+        return rules.clear_yes
+    if question == "decision":
+        return rules.clear_no
+    return lambda t: said(t) and not rules.clear_yes(t)     # "understands": no → explained again
 
 
 def _finish(outcome: str, tool_context: ToolContext) -> dict:

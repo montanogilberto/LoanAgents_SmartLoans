@@ -25,7 +25,19 @@ def ctx(**state):
 
 
 def rec(c, question, answer, said):
+    """The model's call only: nothing is heard on the line."""
     return asyncio.run(agent.record_answer(question, answer, said, c))
+
+
+def say(c, question, answer, said):
+    """The person says `said` on a live call (the bridge hears it), then the model records `answer`."""
+    live_state.add_customer_text("t", f" {said} ")
+    return rec(c, question, answer, said)
+
+
+def identify(c, said):
+    live_state.add_customer_text("t", f" {said} ")
+    return asyncio.run(agent.confirm_guarantor_identity(said, c))
 
 
 @pytest.fixture
@@ -67,28 +79,28 @@ def test_stop(heard, stop):
     assert rules.asks_to_stop(heard) is stop
 
 
-def test_nothing_is_told_or_recorded_before_identity():
+def test_nothing_is_told_or_recorded_before_identity(live):
     c = ctx()
-    assert rec(c, "relationship", "yes", "es mi hermano")["recorded"] is False
-    out = asyncio.run(agent.confirm_guarantor_identity("sí soy yo", c))
+    assert say(c, "relationship", "yes", "es mi hermano")["recorded"] is False
+    out = identify(c, "sí soy yo")
     assert not out["confirmed"] and "Luis" not in str(out)
-    assert "Luis Ramírez" in asyncio.run(agent.confirm_guarantor_identity("Ana Hernández", c))["say"]
+    assert "Luis Ramírez" in identify(c, "Ana Hernández")["say"]
 
 
-def test_order_is_enforced_and_full_call_accepts():
+def test_order_is_enforced_and_full_call_accepts(live):
     c = ctx(voice_identity_confirmed=True)
     assert "first" in rec(c, "decision", "yes", "sí acepto")["error"]
     assert "first" in rec(c, "understands", "yes", "sí")["error"]
-    assert "no le obliga" in rec(c, "relationship", "yes", "sí, es mi hermano")["say"]
-    assert rec(c, "understands", "yes", "sí, queda claro")["say"] == rules.SAY_DECISION
-    said = rec(c, "decision", "yes", "sí, acepto")["say"]
+    assert "no le obliga" in say(c, "relationship", "yes", "sí, es mi hermano")["say"]
+    assert say(c, "understands", "yes", "sí, queda claro")["say"] == rules.SAY_DECISION
+    said = say(c, "decision", "yes", "sí, acepto")["say"]
     assert "registrada su respuesta afirmativa" in said and "no lo convierte en aval" in said
     assert "confirmad" not in said    # the call records interest; it never "confirms" a guarantee
     p = c.state["pending_action"]
     assert p["fields"] == {"outcome": "ACCEPTS", "knowsApplicant": "yes", "relationshipCheck": "MATCH",
                            "understandsObligation": "yes"}
     assert CONTRACTS["GUARANTOR_CALL_RESULT"].validate(p["fields"]) == []
-    rec(c, "decision", "no", "mejor no")                         # changed their mind
+    say(c, "decision", "no", "mejor no")                         # changed their mind
     assert c.state["pending_action"]["fields"]["outcome"] == "DECLINES"
 
 
@@ -98,10 +110,10 @@ def test_order_is_enforced_and_full_call_accepts():
     ([("relationship", "yes", "mi hermano"), ("understands", "no", "no"), ("understands", "no", "no")], "UNSURE"),
     ([("relationship", "yes", "mi hermano"), ("understands", "yes", "sí"), ("decision", "no", "no")], "DECLINES"),
     ([("relationship", "yes", "mi hermano"), ("understands", "yes", "sí"), ("decision", "unsure", "lo pienso")], "UNSURE")])
-def test_other_outcomes(steps, outcome):
+def test_other_outcomes(live, steps, outcome):
     c = ctx(voice_identity_confirmed=True)
     for s in steps:
-        rec(c, *s)
+        say(c, *s)
     assert c.state["pending_action"]["fields"]["outcome"] == outcome
 
 
@@ -240,9 +252,12 @@ def test_the_result_goes_to_the_backend_with_ids_only(monkeypatch):
     (url, body, headers), = sent
     assert url == "https://backend.test/credit-assessment/guarantor-call-result"
     assert headers == {"X-Worker-Key": "k"}
-    assert body == {"guarantorCall": [{"companyId": 1008, "guarantorId": 7, "callSid": "CA1",
-                                       "outcome": "ACCEPTS", "identityConfirmed": True}]}
-    assert "Ana" not in str(body)
+    row = body["guarantorCall"][0]
+    assert {k: row[k] for k in ("companyId", "guarantorId", "callSid", "outcome", "identityConfirmed")} == \
+        {"companyId": 1008, "guarantorId": 7, "callSid": "CA1", "outcome": "ACCEPTS", "identityConfirmed": True}
+    # The transcript goes to the backend (stored encrypted there); the summary carries no text.
+    assert row["transcript"] == [{"speaker": "customer", "text": "Ana Pérez, sí"}]
+    assert "Ana" not in str(row["summary"]) and row["summary"]["endedBy"] == ""
     # A person must review it (REQUEST_HUMAN) → no outcome; without a worker key nothing is sent.
     sent.clear()
     bridge.report_to_backend(bridge.CallResult(callSid="CA2", companyId=1008, clientId=5457, guarantorId=7,
@@ -268,3 +283,99 @@ def test_the_obligation_names_the_physical_guarantee_document():
     said = rules.say_obligation("Luis")
     assert "documento de garantía en físico" in said and "no le obliga a pagar" in said
     assert "aparte" not in said
+
+
+def test_the_transcript_sent_to_the_backend_is_capped():
+    long = [{"speaker": "agent", "text": "x" * 5000}] * 500
+    capped = bridge.transcript_for_backend(long)
+    assert len(capped) == bridge.TRANSCRIPT_MAX_TURNS
+    assert all(len(t["text"]) == bridge.TRANSCRIPT_MAX_CHARS for t in capped)
+
+
+def test_the_voice_loggers_log_info():
+    import logging
+    import main  # noqa: F401 — configures logging
+    assert logging.getLogger("voice.aval_bridge").isEnabledFor(logging.INFO)
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+
+
+def test_a_live_session_that_ends_by_itself_is_reported_as_model_closed(monkeypatch):
+    """The 2026-11-28 call dropped mid-sentence with no error logged: name that case."""
+    from tests.test_voice_secretary import FakeWS
+
+    class EndingRunner:
+        async def run_live(self, **_):
+            if False:
+                yield None   # an async generator that ends at once, like a closed Gemini session
+
+    monkeypatch.setattr(bridge, "_session_service", SimpleNamespace(
+        create_session=lambda **k: asyncio.sleep(0), delete_session=lambda **k: asyncio.sleep(0)))
+    payload = {**GOOD, "companyId": 1008, "clientId": 5457}
+    call = bridge.TwilioCall(FakeWS([]), payload, stream_sid="MZ1", call_sid="CA9", runner=EndingRunner())
+    result = asyncio.run(asyncio.wait_for(call.run(), 5))
+    assert result.endedBy == "model_closed"
+
+
+
+# ── Review 2026-11-28: the model's answer is recorded only with evidence of what the person said ──
+def _outcome(c):
+    return (c.state.get("pending_action") or {}).get("fields", {}).get("outcome")
+
+
+def _until_recorded(c, question, answer, said=None):
+    """The model insists 3 times (wait, ask again, record): what ends up recorded."""
+    for _ in range(3):
+        out = say(c, question, answer, said) if said is not None else rec(c, question, answer, "sí, acepto")
+        if out.get("recorded"):
+            return out
+    return out
+
+
+def test_outside_a_live_call_the_models_yes_is_never_evidence():
+    c = ctx(voice_identity_confirmed=True, aval_answers={"relationship": "yes", "understands": "yes"})
+    _until_recorded(c, "decision", "yes")
+    assert _outcome(c) == "UNSURE"
+    assert asyncio.run(agent.confirm_guarantor_identity("Ana Hernández López", ctx()))["confirmed"] is False
+
+
+def test_silence_with_a_models_yes_is_unsure(live):
+    c = ctx(voice_identity_confirmed=True, aval_answers={"relationship": "yes", "understands": "yes"})
+    live_state.mark_question(live)
+    _until_recorded(c, "decision", "yes")
+    assert _outcome(c) == "UNSURE"
+
+
+@pytest.mark.parametrize("heard,model,expected", [
+    ("Sí, estoy de acuerdo", "no", "UNSURE"),     # a yes is never recorded as a refusal
+    ("No, gracias", "yes", "UNSURE"),             # a refusal is never recorded as a yes
+    ("No sé, no estoy segura", "no", "UNSURE"),   # doubt is not a refusal
+    ("No, mejor no", "no", "DECLINES"),
+    ("Sí, de acuerdo", "yes", "ACCEPTS")])
+def test_the_decision_must_match_what_was_said(live, heard, model, expected):
+    c = ctx(voice_identity_confirmed=True, aval_answers={"relationship": "yes", "understands": "yes"})
+    live_state.mark_question(live)
+    _until_recorded(c, "decision", model, heard)
+    assert _outcome(c) == expected
+
+
+def test_not_knowing_the_applicant_never_continues(live):
+    c = ctx(voice_identity_confirmed=True)
+    live_state.mark_question(live)
+    out = _until_recorded(c, "relationship", "yes", "No lo conozco")
+    assert _outcome(c) == "UNSURE" and "no le obliga" not in str(out)
+    c = ctx(voice_identity_confirmed=True)
+    say(c, "relationship", "no", "no lo conozco")
+    assert _outcome(c) == "DOES_NOT_KNOW_APPLICANT"
+
+
+def test_the_relationship_comes_from_what_was_heard_not_the_model(live):
+    c = ctx(voice_identity_confirmed=True)
+    live_state.add_customer_text(live, "es mi vecino")
+    rec(c, "relationship", "yes", "es mi hermano")       # the model says "hermano"
+    assert c.state["aval_relationship"] == "DIFFERENT"
+
+
+@pytest.mark.parametrize("heard,no", [("no", True), ("mejor no", True), ("no quiero", True), ("nunca", True),
+                                      ("no sé", False), ("no estoy seguro", False), ("sí", False), ("", False)])
+def test_clear_no(heard, no):
+    assert rules.clear_no(heard) is no
