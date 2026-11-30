@@ -17,9 +17,8 @@ from agents import (
     pos_income_support_agent, pos_expenses_support_agent, pos_accounting_support_agent,
     pos_rewards_support_agent, whatsapp_reservations_agent, product_extraction_agent,
     product_web_lookup_agent, whatsapp_topic_agent, whatsapp_insights_agent, whatsapp_campaign_agent,
-    service_finder_agent, business_menu_agent,
+    service_finder_agent, business_menu_agent, support_agent,
 )
-from agents.support import support_agent
 from metering import MeteredRunner
 
 

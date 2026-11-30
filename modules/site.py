@@ -15,27 +15,28 @@ GMO team only (header X-Admin-Key = SITE_ADMIN_KEY; disabled when it is unset):
 Token allowance: each visitor (anonymous browser id) gets SITE_FREE_TOKENS of
 AI analysis; registering raises it to SITE_REGISTERED_TOKENS. The anonymous id
 lives in the browser and can be reset, so this is a soft limit — the per-IP
-rate limit in intake_api.py is the hard one.
+rate limit in modules/intake.py is the hard one.
 """
+
 from __future__ import annotations
 
 import hmac
 import os
 import re
-from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from fastapi import Header, HTTPException, Request
 
+from schemas.site import _VISITOR_ID, LeadIn, LeadUpdate, VisitIn
 from site_commercial import store
 
-FREE_TOKENS = int(os.getenv("SITE_FREE_TOKENS", "40000"))
-REGISTERED_TOKENS = int(os.getenv("SITE_REGISTERED_TOKENS", "400000"))
-MAX_LEADS_PER_IP_PER_HOUR = 10
-_VISITOR_ID = r"^[A-Za-z0-9_-]{8,64}$"
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-router = APIRouter(prefix="/site")
+FREE_TOKENS = int(os.getenv("SITE_FREE_TOKENS", "40000"))
+
+
+REGISTERED_TOKENS = int(os.getenv("SITE_REGISTERED_TOKENS", "400000"))
+
+
+MAX_LEADS_PER_IP_PER_HOUR = 10
 
 
 def client_ip(request: Request) -> str:
@@ -45,8 +46,6 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-# ---------------------------------------------------------------- tokens (also used by /intake/analyze)
-
 def allowance(visitor_id: str) -> dict:
     registered = store.is_registered(visitor_id)
     limit = REGISTERED_TOKENS if registered else FREE_TOKENS
@@ -54,73 +53,29 @@ def allowance(visitor_id: str) -> dict:
     return {"used": used, "allowance": limit, "remaining": max(0, limit - used), "registered": registered}
 
 
-# ---------------------------------------------------------------- visits
+def _require_admin(key: str | None) -> None:
+    expected = os.getenv("SITE_ADMIN_KEY", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Admin is disabled: set SITE_ADMIN_KEY on the server.")
+    if not key or not hmac.compare_digest(key, expected):
+        raise HTTPException(status_code=401, detail="Wrong admin key.")
 
-class VisitIn(BaseModel):
-    visitorId: str = Field(pattern=_VISITOR_ID)
-    path: str = Field(default="/", max_length=200)
-    language: str = Field(default="en", max_length=5)
-    referrer: str = Field(default="", max_length=300)
 
-
-@router.post("/visit")
 def visit(v: VisitIn, request: Request) -> dict:
     counted = store.record_visit(v.visitorId, v.path, v.language, v.referrer, client_ip(request))
     return {"counted": counted, **store.visit_stats()}
 
 
-@router.get("/stats")
 def stats() -> dict:
     return store.visit_stats()
 
 
-@router.get("/usage")
 def usage(visitorId: str) -> dict:
     if not re.match(_VISITOR_ID, visitorId):
         raise HTTPException(status_code=400, detail="Invalid visitorId.")
     return allowance(visitorId)
 
 
-# ---------------------------------------------------------------- leads
-
-class AnalysisSummary(BaseModel):
-    businessType: str = Field(default="", max_length=120)
-    readiness: str = Field(default="", max_length=60)
-    summary: str = Field(default="", max_length=1500)
-
-
-class LeadIn(BaseModel):
-    visitorId: str | None = Field(default=None, pattern=_VISITOR_ID)
-    fullName: str = Field(min_length=2, max_length=120)
-    email: str = Field(default="", max_length=160)
-    phone: str = Field(default="", max_length=30)
-    companyName: str = Field(default="", max_length=160)
-    interestArea: str = Field(default="", max_length=120)
-    message: str = Field(default="", max_length=2000)
-    leadSource: Literal["ask_factory", "contact_form"]
-    language: Literal["en", "es"] = "en"
-    privacyConsentAccepted: bool
-    analysis: AnalysisSummary | None = None
-    website: str = Field(default="", max_length=200, description="Honeypot: real people leave it empty.")
-
-    @field_validator("email")
-    @classmethod
-    def _email(cls, v: str) -> str:
-        v = v.strip()
-        if v and not _EMAIL.match(v):
-            raise ValueError("Invalid email.")
-        return v
-
-    @field_validator("phone")
-    @classmethod
-    def _phone(cls, v: str) -> str:
-        v = v.strip()
-        if v and len(re.sub(r"\D", "", v)) < 8:
-            raise ValueError("Invalid phone.")
-        return v
-
-
-@router.post("/leads")
 def create_lead(lead: LeadIn, request: Request) -> dict:
     if lead.website:  # bot filled the hidden field: pretend success, store nothing
         return {"ok": True}
@@ -143,17 +98,6 @@ def create_lead(lead: LeadIn, request: Request) -> dict:
     return response
 
 
-# ---------------------------------------------------------------- admin (lead follow-up)
-
-def _require_admin(key: str | None) -> None:
-    expected = os.getenv("SITE_ADMIN_KEY", "")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Admin is disabled: set SITE_ADMIN_KEY on the server.")
-    if not key or not hmac.compare_digest(key, expected):
-        raise HTTPException(status_code=401, detail="Wrong admin key.")
-
-
-@router.get("/admin/overview")
 def admin_overview(x_admin_key: str | None = Header(default=None)) -> dict:
     _require_admin(x_admin_key)
     return {
@@ -165,7 +109,6 @@ def admin_overview(x_admin_key: str | None = Header(default=None)) -> dict:
     }
 
 
-@router.get("/admin/leads")
 def admin_leads(status: str | None = None, x_admin_key: str | None = Header(default=None)) -> dict:
     _require_admin(x_admin_key)
     if status and status not in store.LEAD_STATUSES:
@@ -173,12 +116,6 @@ def admin_leads(status: str | None = None, x_admin_key: str | None = Header(defa
     return {"leads": store.list_leads(status)}
 
 
-class LeadUpdate(BaseModel):
-    status: Literal["new", "contacted", "qualified", "won", "lost"] | None = None
-    notes: str | None = Field(default=None, max_length=4000)
-
-
-@router.patch("/admin/leads/{lead_id}")
 def admin_update_lead(lead_id: int, update: LeadUpdate, x_admin_key: str | None = Header(default=None)) -> dict:
     _require_admin(x_admin_key)
     if not store.update_lead(lead_id, update.status, update.notes):

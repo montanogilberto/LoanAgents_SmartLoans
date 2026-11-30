@@ -53,16 +53,6 @@ _CLIENT_STATUSES = ("found", "not_found", "ambiguous", "unavailable")
 
 
 async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> WhatsAppReservationsResponse:
-    """A business's customers chatting on WhatsApp: shows its service catalog
-    and free slots, and proposes a CREATE_RESERVATION. smartloans_backend/modules/
-    whatsappReservations.py books it only after the customer's "sí".
-
-    The session is keyed by phone so the chat keeps its history. Because it
-    persists, a proposal from an earlier turn stays in session.state — so
-    pendingAction is read from THIS turn's events only, never from state.
-
-    Keyed by company + branch + phone: the same customer chatting with two
-    branches (two WhatsApp numbers) gets two separate conversations."""
     user_id = f"wa-reservations-{req.companyId}-{req.branchId or 0}-{req.phone}"
     existing = await _session_service.get_session(
         app_name="loan_agents_whatsapp_reservations", user_id=user_id, session_id=user_id)

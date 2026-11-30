@@ -24,6 +24,7 @@ Env:
     INTAKE_RATE_LIMIT_PER_HOUR   requests per client IP per hour (default 20)
     FACTORY_INTAKE_MODEL         model for the intake agents (default gemini-2.5-flash)
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -33,27 +34,33 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
-from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from fastapi import HTTPException, Request
 
-from agents.business_intake.runner import IntakeError, analyze_business_need, lookup_cached
+from agents.business_intake.runner import analyze_business_need, IntakeError, lookup_cached
+from schemas.intake import AnalyzeRequest
 from site_commercial import store as site_store
-from site_commercial.routes import allowance, client_ip
+from modules.site import allowance, client_ip
 
-logger = logging.getLogger(__name__)
 
-MAX_TEXT_CHARS = 2000
+logger = logging.getLogger("intake_api")  # pre-split name, so logs don't change
+
+
 MAX_AUDIO_BYTES = 4_000_000          # ~2 minutes of 16 kHz mono WAV
+
+
 TIMEOUT_SECONDS = 90
+
+
 RATE_LIMIT_PER_HOUR = int(os.getenv("INTAKE_RATE_LIMIT_PER_HOUR", "20"))
+
+
 ALLOWED_AUDIO_TYPES = {
     "audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/ogg", "audio/webm",
     "audio/mp4", "audio/aac", "audio/flac", "audio/x-m4a",
 }
 
-router = APIRouter()
+
 _calls: dict[str, deque] = defaultdict(deque)
 
 
@@ -73,17 +80,6 @@ def model_configured() -> bool:
                 or (os.getenv("GCP_PROJECT") and os.getenv("GCP_LOCATION")))
 
 
-class AnalyzeRequest(BaseModel):
-    text: str = Field(default="", max_length=MAX_TEXT_CHARS)
-    url: str = Field(default="", max_length=500, description="The business owner's website (optional).")
-    visitorId: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$",
-                                  description="Anonymous browser id: counts this visitor's AI tokens.")
-    audioBase64: str | None = None
-    audioMimeType: str | None = None
-    language: Literal["en", "es"] = "en"
-
-
-@router.post("/intake/analyze")
 async def analyze(req: AnalyzeRequest, request: Request) -> dict:
     audio: bytes | None = None
     mime = ""

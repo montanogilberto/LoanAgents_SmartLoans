@@ -57,6 +57,7 @@ from fastapi import FastAPI  # noqa: E402
 from google import genai  # noqa: E402
 
 from voice import twilio_bridge  # noqa: E402
+from routes_ import voice as voice_routes  # noqa: E402
 from voice.audio import pcm16_to_ulaw  # noqa: E402
 from voice.call_token import sign_call_token  # noqa: E402
 
@@ -412,7 +413,7 @@ async def main() -> None:
     names = list(SCENARIOS) if args.scenario == "all" else args.scenario.split(",")
 
     app = FastAPI()
-    app.include_router(twilio_bridge.router)
+    app.include_router(voice_routes.router)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="warning"))
     serve = asyncio.create_task(server.serve())
     while not server.started:

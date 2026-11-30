@@ -6,7 +6,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import collections_api
+from modules import loan_collections as collections_api
+from routes_ import loan_collections as collections_routes
+from routes_ import voice as voice_routes
 from agents.collections_voice import agent as voice_agent
 from agents.collections_whatsapp import agent as wa_agent
 from loan_collections import situation as sit
@@ -140,7 +142,7 @@ def test_secretary_token_or_no_secret_is_refused(monkeypatch, secret):
         monkeypatch.setenv("COLLECTIONS_CALL_SECRET", secret)
     monkeypatch.setattr(bridge, "fetch_situation", lambda *a: pytest.fail("must not read the loan"))
     app = FastAPI()
-    app.include_router(bridge.router)
+    app.include_router(voice_routes.router)
     from starlette.websockets import WebSocketDisconnect
     with TestClient(app).websocket_connect("/voice/collections-stream") as ws:
         ws.send_json({"event": "start", "start": {"customParameters": {
@@ -155,7 +157,7 @@ BODY = {"companyId": 1008, "clientId": 5, "loanId": 7, "companyName": "P", "firs
 
 def client():
     app = FastAPI()
-    app.include_router(collections_api.router)
+    app.include_router(collections_routes.router)
     return TestClient(app)
 
 

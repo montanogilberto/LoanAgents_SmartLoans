@@ -7,6 +7,7 @@ Loan collections endpoints (included by main.py). Server-to-server only.
 Off unless COLLECTIONS_ENABLED=1, and then only with X-Worker-Key: they expose a
 borrower's debt, so they fail closed when no key is configured.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -16,32 +17,46 @@ import os
 import re
 import time
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import Header, HTTPException
 from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
-from pydantic import BaseModel, Field
 
 from agents.collections_whatsapp import collections_whatsapp_agent
 from config import settings
-from loan_collections.handoff import SAYS_PAID, request_human
+from loan_collections.handoff import request_human, SAYS_PAID
 from loan_collections.reminders import build_reminder, may_contact
 from loan_collections.situation import fetch_situation, hermosillo_now, next_days
 from metering import MeteredRunner
+from schemas.loan_collections import _Loan, ReminderRequest, WhatsAppRequest
+
 
 APP_NAME = "loan_agents_collections_whatsapp"
+
+
 _IDLE_SECONDS = 2 * 60 * 60
+
+
 FALLBACK = "Perdón, no pude responderte en este momento. Alguien del equipo lo va a revisar."
+
 
 # Decided in code, not by the model: in live runs it said "te contactará alguien"
 # without recording the handoff (13/24).
 _WRONG_NUMBER = re.compile(r"n[uú]mero equivocado|equivocad[oa] de n[uú]mero|no soy (esa|ese|la|el|quien)|"
                            r"no conozco a|se equivoc", re.I)
+
+
 _STOP = re.compile(r"(no|dejen? de|ya no|nunca|basta de)\s+(me\s+|quiero que me\s+|vuelvan? a\s+)*"
                    r"(escrib|llam|mand|contact|molest)|^\s*(stop|baja|alto)\s*[.!]*\s*$", re.I)
+
+
 _PROMISES_PERSON = re.compile(
     r"(alguien|integrante|miembro|asesor|compa[ñn]er|persona|colega|equipo)[^?]*"
     r"(contact|comuni|revis|llam|seguimiento|busc|ayud|escrib)", re.I)
+
+
 _REPLY_WRONG = "Disculpa la molestia. Le aviso al equipo para que revise este número."
+
+
 _REPLY_STOP = "Entendido, le paso tu solicitud al equipo para que la atienda."
 
 
@@ -70,6 +85,8 @@ def ensure_handoff(message: str, reply: str, proposal: dict | None, situation: d
 
 
 _sessions = InMemorySessionService()
+
+
 _runner = MeteredRunner(agent=collections_whatsapp_agent, app_name=APP_NAME, session_service=_sessions)
 
 
@@ -80,32 +97,10 @@ def _authorized(x_worker_key: str = Header(default="")) -> None:
         raise HTTPException(401, "unauthorized")
 
 
-router = APIRouter(prefix="/collections", dependencies=[Depends(_authorized)])
-
-
-class _Loan(BaseModel):
-    companyId: int
-    clientId: int
-    loanId: int
-    companyName: str = Field(max_length=120)
-    firstName: str = Field(max_length=60)
-
-
-class ReminderRequest(_Loan):
-    contactsToday: int      # required on purpose: unknown history must not read as zero
-    optedOut: bool
-
-
-class WhatsAppRequest(_Loan):
-    phone: str = Field(min_length=10, max_length=20)   # the channel's verified sender
-    message: str = Field(min_length=1, max_length=2000)
-
-
 async def _situation(req: _Loan) -> dict:
     return await asyncio.to_thread(fetch_situation, req.companyId, req.clientId, req.loanId)
 
 
-@router.post("/reminder-preview")
 async def reminder_preview(req: ReminderRequest) -> dict:
     s = await _situation(req)
     blocked = may_contact(hermosillo_now(), req.contactsToday, req.optedOut)
@@ -115,7 +110,6 @@ async def reminder_preview(req: ReminderRequest) -> dict:
     return {"sent": False, "blockedBy": blocked, "status": s["status"], "reminder": reminder}
 
 
-@router.post("/whatsapp")
 async def whatsapp(req: WhatsAppRequest) -> dict:
     fixed = fixed_answer(req.message, req.firstName)
     if fixed:

@@ -3,7 +3,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import smart_score_api as api
+from modules import smart_score as api
+from routes_ import smart_score as smart_score_routes
 from smart_score.rules import compute, per_period
 from decimal import Decimal
 
@@ -81,7 +82,7 @@ def client(monkeypatch):
         return "texto"
     monkeypatch.setattr(api, "explain", fake_explain)
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(smart_score_routes.router)
     return TestClient(app)
 
 

@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import main  # noqa: E402
 from modules import agent_runtime  # noqa: E402
-from routes_ import loans  # noqa: E402
+from modules import loans  # noqa: E402
 
 IMG = base64.b64encode(b"\x89PNG fake image bytes").decode()
 
@@ -116,5 +116,5 @@ def test_result_left_in_state_still_reaches_the_response(monkeypatch):
 
 def test_persistent_chat_sessions_are_not_touched():
     """POS support and WhatsApp keep their history on purpose: they never use the helper."""
-    for module in ("routes_/pos_support.py", "modules/whatsapp_conversation.py"):
+    for module in ("modules/pos_support.py", "modules/whatsapp_conversation.py"):
         assert "_one_turn_session" not in (Path(__file__).parent.parent / module).read_text(encoding="utf-8")

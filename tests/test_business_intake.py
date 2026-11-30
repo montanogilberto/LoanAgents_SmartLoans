@@ -1,5 +1,5 @@
 """
-Business Intake (agents/business_intake/ + intake_api.py).
+Business Intake (agents/business_intake/ + routes_/intake.py, modules/intake.py).
 
 Offline tests cover the module file (Product/GMO_MODULES.md), the
 deterministic evidence, the cost rules (one model call per text request,
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import intake_api  # noqa: E402
+from modules import intake as intake_api  # noqa: E402
 import main  # noqa: E402
 from agents.business_intake import cache, runner  # noqa: E402
 from agents.business_intake.evidence import gather_business_evidence  # noqa: E402

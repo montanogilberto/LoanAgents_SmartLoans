@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.sessions import InMemorySessionService
@@ -41,8 +41,6 @@ from voice.audio import Downsampler24kTo8k, LineLevel, ulaw8k_to_pcm16k, ulaw_en
 from voice.call_token import InvalidCallToken, verify_call_token
 
 logger = logging.getLogger(__name__)
-
-router = APIRouter()
 
 APP_NAME = "loan_agents_aval_voice"
 VOICE_NAME = os.environ.get("VOICE_NAME", "Kore")
@@ -554,7 +552,7 @@ def twilio_signature_ok(url: str, signature: str | None, auth_token: str) -> boo
     return hmac.compare_digest(expected, signature or "")
 
 
-@router.websocket("/voice/aval-stream")
+# Registered at /voice/aval-stream by routes_/voice.py.
 async def twilio_stream(ws: WebSocket) -> None:
     # Two locks: the Twilio signature proves Twilio opened this socket; the signed
     # call token (below) proves OUR backend placed the call and fixes its company/client.

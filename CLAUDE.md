@@ -18,7 +18,11 @@ by `.github/workflows/` — **only on push to `main`**; `development` is not dep
 
 ## 2. Adding or changing an agent
 - Layout: `agents/<name>/agent.py` + `prompt.py`; export it in `agents/__init__.py`;
-  expose it in `main.py` with **`MeteredRunner`**, never a plain `Runner` (token billing).
+  give it a **`MeteredRunner`** in `modules/agent_runtime.py`, never a plain `Runner` (token billing).
+- App layout (POS GMO convention, `docs/main-refactor-blueprint.md`): `main.py` only registers
+  routers → `routes_/<domain>.py` (thin: decorator, docstring, `return await <module>.<fn>(req)`)
+  → `modules/<domain>.py` (logic) → `agents/`, `tools/`; models in `schemas/<domain>.py`.
+  One-shot runs use `_run_agent_once` / `_json_output`; voice call logic stays in `voice/`.
 - Model: `gemini-2.5-flash` unless there's a measured reason.
 - Read the reply from **this turn's events**, not `session.state[output_key]`: an empty
   model turn leaves the previous reply in state and the user gets it again

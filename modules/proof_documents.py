@@ -8,6 +8,7 @@ Off unless PROOF_DOCUMENTS_ENABLED=1, and then only with X-Worker-Key: the INE
 data must come from smartloans_backend, never from the applicant's device.
 Proposes only; nothing is stored here and no document content is logged.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -21,10 +22,9 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import Header, HTTPException
 from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
-from pydantic import BaseModel, Field
 
 from agents.guarantor_documents import guarantor_documents_agent
 from agents.loan_signature_documents import loan_signature_documents_agent
@@ -33,18 +33,32 @@ from agents.proof_of_address import proof_of_address_agent
 from config import settings
 from metering import MeteredRunner
 from proof_documents.review import review_address, review_guarantor, review_payroll
+from schemas.proof_documents import (
+    GuarantorRequest, GuarantorResponse, LoanSignatureResponse, MAX_BYTES, ProofRequest, ProofResponse,
+)
 
-logger = logging.getLogger(__name__)
+
+logger = logging.getLogger("proof_documents_api")  # pre-split name, so logs don't change
+
 
 APP_NAME = "loan_agents_proof_documents"
-AGENT_VERSION = "1"
-MAX_BYTES = 10 * 1024 * 1024
+
+
 TIMEOUT_S = 27   # the backend gives agents 30 s
 
+
 _sessions = InMemorySessionService()
+
+
 _address_runner = MeteredRunner(agent=proof_of_address_agent, app_name=APP_NAME, session_service=_sessions)
+
+
 _payroll_runner = MeteredRunner(agent=payroll_receipt_agent, app_name=APP_NAME, session_service=_sessions)
+
+
 _guarantor_runner = MeteredRunner(agent=guarantor_documents_agent, app_name=APP_NAME, session_service=_sessions)
+
+
 _loan_signature_runner = MeteredRunner(agent=loan_signature_documents_agent, app_name=APP_NAME, session_service=_sessions)
 
 
@@ -53,34 +67,6 @@ def _authorized(x_worker_key: str = Header(default="")) -> None:
         raise HTTPException(503, "proof documents is disabled")
     if not hmac.compare_digest(x_worker_key.encode(), settings.WORKER_KEY.encode()):
         raise HTTPException(401, "unauthorized")
-
-
-router = APIRouter(prefix="/proof-documents", dependencies=[Depends(_authorized)])
-
-
-class _Ine(BaseModel):
-    name: str = Field(default="", max_length=200)
-    address: str = Field(default="", max_length=400)
-    curp: str = Field(default="", max_length=30)
-
-
-class ProofRequest(BaseModel):
-    documentBase64: str = Field(min_length=1, max_length=MAX_BYTES * 4 // 3 + 200)   # raw or data URL: image or PDF
-    ine: _Ine
-    maxAgeDays: int = Field(default=90, ge=1, le=365)
-
-
-class ProofResponse(BaseModel):
-    verdict: str                      # MATCH | REVIEW | MISMATCH | WRONG_DOCUMENT | UNREADABLE
-    checks: dict[str, str]            # MATCH | PARTIAL | MISMATCH | MISSING
-    addressParts: dict[str, str] = {}
-    monthlyNetEstimate: float | None = None   # payroll only; a proposal, the SP computes the stored one
-    reasons: list[str]
-    confidence: float
-    fields: dict
-    agentName: str
-    agentVersion: str = AGENT_VERSION
-    contentHash: str
 
 
 def detect_mime(data: bytes) -> str | None:
@@ -150,42 +136,15 @@ async def _handle(req: ProofRequest, runner: MeteredRunner, review, agent_name: 
     return ProofResponse(**result, agentName=agent_name, contentHash=hashlib.sha256(data).hexdigest())
 
 
-@router.post("/address", response_model=ProofResponse)
 async def check_address(req: ProofRequest) -> ProofResponse:
     return await _handle(req, _address_runner, review_address, proof_of_address_agent.name)
 
 
-@router.post("/payroll", response_model=ProofResponse)
 async def check_payroll(req: ProofRequest) -> ProofResponse:
     return await _handle(req, _payroll_runner, review_payroll, payroll_receipt_agent.name)
 
 
-class GuarantorRequest(BaseModel):
-    ineBase64: str = Field(min_length=1, max_length=MAX_BYTES * 4 // 3 + 200)
-    contractBase64: str = Field(min_length=1, max_length=MAX_BYTES * 4 // 3 + 200)
-    expectedName: str = Field(min_length=3, max_length=200)
-    contractFolio: str = Field(min_length=8, max_length=64)
-
-
-class GuarantorResponse(BaseModel):
-    ineName: str                       # as read; the backend refuses the titular's own INE
-    ineNameCheck: str
-    contractNameCheck: str
-    ineInForce: bool
-    folioMatches: bool
-    contractHasSignature: bool
-    signaturesLookAlike: str           # SAME | DIFFERENT | UNCLEAR
-    ineSignatureBox: list[float]       # [x0, y0, x1, y1] 0-1, for the backend's crop
-    contractSignatureBox: list[float]
-    confidence: float
-    agentName: str
-    agentVersion: str = AGENT_VERSION
-
-
-@router.post("/guarantor", response_model=GuarantorResponse)
 async def check_guarantor(req: GuarantorRequest) -> GuarantorResponse:
-    """The aval's INE (image 1) and signed guarantee document (image 2). Checks only; the backend
-    compares the signature crops with OpenCV and decides. Nothing is stored or logged."""
     ine, ine_mime = _decode(req.ineBase64)
     contract, contract_mime = _decode(req.contractBase64)
     if "pdf" in ine_mime or "pdf" in contract_mime:
@@ -197,15 +156,7 @@ async def check_guarantor(req: GuarantorRequest) -> GuarantorResponse:
     return GuarantorResponse(**result, agentName=guarantor_documents_agent.name)
 
 
-class LoanSignatureResponse(GuarantorResponse):
-    documentType: str                  # LOAN_CONTRACT | PROMISSORY_NOTE | UNKNOWN, as the agent read it
-
-
-@router.post("/loan-signature", response_model=LoanSignatureResponse)
 async def check_loan_signature(req: GuarantorRequest) -> LoanSignatureResponse:
-    """The borrower's INE (image 1) and one hand-signed page of their loan contract or pagaré (image 2).
-    Same checks as /guarantor: the backend compares the signature crops with OpenCV and decides.
-    Nothing is stored or logged."""
     ine, ine_mime = _decode(req.ineBase64)
     page, page_mime = _decode(req.contractBase64)
     if "pdf" in ine_mime or "pdf" in page_mime:

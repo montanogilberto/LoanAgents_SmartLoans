@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 from google.genai.types import Content, Part
 from modules import agent_runtime
-from routes_ import signup as signup_routes
+from modules import signup
 
 
 def _final(text):
@@ -21,7 +21,7 @@ def _fake_runner(monkeypatch, text, seen=None):
             seen["payload"] = new_message.parts[0].text
         yield _final(text)
     monkeypatch.setattr(agent_runtime._service_finder_runner, "run_async", run_async)
-    signup_routes._finder_calls.clear()
+    signup._finder_calls.clear()
 
 
 def _post(conversation):
@@ -76,7 +76,7 @@ def test_ask_with_options_passes_through(monkeypatch):
 
 def test_last_turn_must_be_visitor():
     import main
-    signup_routes._finder_calls.clear()
+    signup._finder_calls.clear()
     assert _post([{"role": "assistant", "text": "hola"}]).status_code == 400
 
 
@@ -87,5 +87,5 @@ def test_runner_failure_is_502(monkeypatch):
         raise RuntimeError("gemini down")
         yield
     monkeypatch.setattr(agent_runtime._service_finder_runner, "run_async", boom)
-    signup_routes._finder_calls.clear()
+    signup._finder_calls.clear()
     assert _post([{"role": "visitor", "text": "hola"}]).status_code == 502
