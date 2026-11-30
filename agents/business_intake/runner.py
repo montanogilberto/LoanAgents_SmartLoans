@@ -34,7 +34,6 @@ import logging
 import uuid
 
 from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
 from google.genai.types import Blob, Content, Part
 from pydantic import BaseModel
 
@@ -44,10 +43,10 @@ from agents.business_intake.evidence import gather_business_evidence
 from agents.business_intake.modules import modules_version, normalize
 from agents.business_intake.schema import BusinessAnalysis, NormalizedNeed
 from agents.business_intake.website import WebsiteError, fetch_website
+from modules.sessions import _one_turn_session, _session_service
 
 logger = logging.getLogger(__name__)
 _APP = "business_intake"
-_sessions = InMemorySessionService()
 
 
 class UsageTracker:
@@ -75,15 +74,14 @@ class IntakeError(RuntimeError):
 
 
 async def _run(agent, parts: list[Part], schema: type[BaseModel], usage: UsageTracker) -> BaseModel:
-    runner = Runner(agent=agent, app_name=_APP, session_service=_sessions)
+    runner = Runner(agent=agent, app_name=_APP, session_service=_session_service)
     user_id = f"intake-{uuid.uuid4()}"
-    session = await _sessions.create_session(app_name=_APP, user_id=user_id)
-    async for event in runner.run_async(
-        user_id=user_id, session_id=session.id, new_message=Content(role="user", parts=parts),
-    ):
-        usage.observe(event)
-    final = await _sessions.get_session(app_name=_APP, user_id=user_id, session_id=session.id)
-    await _sessions.delete_session(app_name=_APP, user_id=user_id, session_id=session.id)
+    async with _one_turn_session(app_name=_APP, user_id=user_id) as session:
+        async for event in runner.run_async(
+            user_id=user_id, session_id=session.id, new_message=Content(role="user", parts=parts),
+        ):
+            usage.observe(event)
+        final = await _session_service.get_session(app_name=_APP, user_id=user_id, session_id=session.id)
     raw = final.state.get(agent.output_key) if final else None
     if isinstance(raw, str):
         try:

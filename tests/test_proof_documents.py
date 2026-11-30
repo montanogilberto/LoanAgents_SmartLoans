@@ -177,7 +177,9 @@ def test_session_is_deleted_even_on_failure(monkeypatch, client):
             raise RuntimeError("x")
     monkeypatch.setattr(api, "_address_runner", Boom())
     assert _post(client).status_code == 502
-    assert not api._sessions.sessions.get(api.APP_NAME, {}) or not any(api._sessions.sessions[api.APP_NAME].values())
+    from modules.sessions import _session_service
+    # Deleted, and no empty per-user entry left behind either.
+    assert _session_service.sessions.get(api.APP_NAME, {}) == {}
 
 
 # ── Aval: INE + signed guarantee document ──────────────────────────────────────

@@ -27,7 +27,6 @@ from typing import Callable
 from fastapi import WebSocket, WebSocketDisconnect
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
-from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
 from agents.aval_voice import aval_voice_agent
@@ -37,6 +36,7 @@ from metering import MeteredRunner, UsageMeter, bind_metering, unbind_metering
 from loan_collections.handoff import request_human
 from loan_collections.reminders import may_contact
 from loan_collections.situation import hermosillo_now
+from modules.sessions import _session_service
 from voice.audio import Downsampler24kTo8k, LineLevel, ulaw8k_to_pcm16k, ulaw_energy
 from voice.call_token import InvalidCallToken, verify_call_token
 
@@ -59,7 +59,6 @@ BARGE_IN_FRAMES = 5
 MAX_UNVERIFIED_TURNS = 5   # identity not confirmed by then → close
 START_TIMEOUT_S = 10       # Twilio sends "start" right after connecting
 
-_session_service = InMemorySessionService()
 _runner = MeteredRunner(agent=aval_voice_agent, app_name=APP_NAME, session_service=_session_service)
 
 # Called with each finished CallResult (the dev simulator uses this; the

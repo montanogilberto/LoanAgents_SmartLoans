@@ -23,7 +23,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Header, HTTPException
-from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
 
 from agents.guarantor_documents import guarantor_documents_agent
@@ -32,6 +31,7 @@ from agents.payroll_receipt import payroll_receipt_agent
 from agents.proof_of_address import proof_of_address_agent
 from config import settings
 from metering import MeteredRunner
+from modules.sessions import _drop_session, _session_service
 from proof_documents.review import review_address, review_guarantor, review_payroll
 from schemas.proof_documents import (
     GuarantorRequest, GuarantorResponse, LoanSignatureResponse, MAX_BYTES, ProofRequest, ProofResponse,
@@ -47,19 +47,18 @@ APP_NAME = "loan_agents_proof_documents"
 TIMEOUT_S = 27   # the backend gives agents 30 s
 
 
-_sessions = InMemorySessionService()
 
 
-_address_runner = MeteredRunner(agent=proof_of_address_agent, app_name=APP_NAME, session_service=_sessions)
+_address_runner = MeteredRunner(agent=proof_of_address_agent, app_name=APP_NAME, session_service=_session_service)
 
 
-_payroll_runner = MeteredRunner(agent=payroll_receipt_agent, app_name=APP_NAME, session_service=_sessions)
+_payroll_runner = MeteredRunner(agent=payroll_receipt_agent, app_name=APP_NAME, session_service=_session_service)
 
 
-_guarantor_runner = MeteredRunner(agent=guarantor_documents_agent, app_name=APP_NAME, session_service=_sessions)
+_guarantor_runner = MeteredRunner(agent=guarantor_documents_agent, app_name=APP_NAME, session_service=_session_service)
 
 
-_loan_signature_runner = MeteredRunner(agent=loan_signature_documents_agent, app_name=APP_NAME, session_service=_sessions)
+_loan_signature_runner = MeteredRunner(agent=loan_signature_documents_agent, app_name=APP_NAME, session_service=_session_service)
 
 
 def _authorized(x_worker_key: str = Header(default="")) -> None:
@@ -101,7 +100,7 @@ def _decode(document: str) -> tuple[bytes, str]:
 async def _read(runner: MeteredRunner, data: bytes, mime: str, *more: tuple[bytes, str],
                 text_prompt: str = "Lee este documento.") -> dict:
     user_id = f"proof-{uuid.uuid4()}"
-    session = await _sessions.create_session(app_name=APP_NAME, user_id=user_id)
+    session = await _session_service.create_session(app_name=APP_NAME, user_id=user_id)
     images = [Part.from_bytes(data=data, mime_type=mime)] + [Part.from_bytes(data=d, mime_type=m) for d, m in more]
     message = Content(role="user", parts=[*images, Part(text=text_prompt)])
     text = ""
@@ -120,7 +119,7 @@ async def _read(runner: MeteredRunner, data: bytes, mime: str, *more: tuple[byte
         logger.warning("[proof-documents] reading failed: %s", type(e).__name__)
         raise HTTPException(502, "document reading failed")
     finally:   # the session holds the whole document
-        await _sessions.delete_session(app_name=APP_NAME, user_id=user_id, session_id=session.id)
+        await _drop_session(app_name=APP_NAME, user_id=user_id, session_id=session.id)
     try:
         result = json.loads(text)
     except json.JSONDecodeError:

@@ -23,6 +23,9 @@ by `.github/workflows/` — **only on push to `main`**; `development` is not dep
   routers → `routes_/<domain>.py` (thin: decorator, docstring, `return await <module>.<fn>(req)`)
   → `modules/<domain>.py` (logic) → `agents/`, `tools/`; models in `schemas/<domain>.py`.
   One-shot runs use `_run_agent_once` / `_json_output`; voice call logic stays in `voice/`.
+- One ADK session service per process: `modules/sessions.py`. Every runner takes
+  `session_service=_session_service` from there; never create another `InMemorySessionService`
+  (`tests/test_single_session_service.py` fails if you do). Keep a distinct `app_name` per module.
 - Model: `gemini-2.5-flash` unless there's a measured reason.
 - Read the reply from **this turn's events**, not `session.state[output_key]`: an empty
   model turn leaves the previous reply in state and the user gets it again

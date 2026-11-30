@@ -18,7 +18,6 @@ import re
 import time
 
 from fastapi import Header, HTTPException
-from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
 
 from agents.collections_whatsapp import collections_whatsapp_agent
@@ -27,6 +26,7 @@ from loan_collections.handoff import request_human, SAYS_PAID
 from loan_collections.reminders import build_reminder, may_contact
 from loan_collections.situation import fetch_situation, hermosillo_now, next_days
 from metering import MeteredRunner
+from modules.sessions import _session_service
 from schemas.loan_collections import _Loan, ReminderRequest, WhatsAppRequest
 
 
@@ -84,10 +84,9 @@ def ensure_handoff(message: str, reply: str, proposal: dict | None, situation: d
     return None
 
 
-_sessions = InMemorySessionService()
 
 
-_runner = MeteredRunner(agent=collections_whatsapp_agent, app_name=APP_NAME, session_service=_sessions)
+_runner = MeteredRunner(agent=collections_whatsapp_agent, app_name=APP_NAME, session_service=_session_service)
 
 
 def _authorized(x_worker_key: str = Header(default="")) -> None:
@@ -117,12 +116,12 @@ async def whatsapp(req: WhatsAppRequest) -> dict:
     # loanId in the key: one loan's chat never continues into another's.
     user_id = f"collections-{req.companyId}-{req.clientId}-{req.loanId}-{req.phone}"
     key = {"app_name": APP_NAME, "user_id": user_id, "session_id": user_id}
-    session = await _sessions.get_session(**key)
+    session = await _session_service.get_session(**key)
     if session is not None and time.time() - session.last_update_time > _IDLE_SECONDS:
-        await _sessions.delete_session(**key)
+        await _session_service.delete_session(**key)
         session = None
     if session is None:
-        session = await _sessions.create_session(**key, state={})
+        session = await _session_service.create_session(**key, state={})
     s = await _situation(req)       # fresh every turn: they may have just paid
     today = hermosillo_now().date()
     context = {"companyName": req.companyName, "customerFirstName": req.firstName,
