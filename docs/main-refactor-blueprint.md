@@ -286,7 +286,8 @@ Found while mapping. None belong in the move commits.
    the INE photos, five face photos and the presence video, per call, until the process
    restarts. `_run_one_shot_json` already deletes for exactly this reason. Verify by
    counting `_session_service.sessions["loan_agents_face"]` after a few calls.
-3. **POS support reads stale state.** The 5 `/support/pos-*` sessions persist per
+3. ✅ **Fixed 2026-11-30** (`modules/pos_support.py`, `tests/test_pos_support_turns.py`; live: the
+   old code re-sent a CREATE_CLIENT proposal on an unrelated next turn 3/3, the fix 0/3). Was: **POS support reads stale state.** The 5 `/support/pos-*` sessions persist per
    conversation, but the reply comes from `state[output_key]` and `pending_action` from
    state — the exact bug WhatsApp fixed (CLAUDE.md §2): an empty model turn returns the
    previous reply, and a proposal from turn N is returned again on turn N+1 (nothing

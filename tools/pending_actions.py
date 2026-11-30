@@ -1,17 +1,18 @@
 """
 Shared helper for POS support agents that need to PROPOSE a write action,
 not just explain. Each /support/pos-* call reuses the SAME ADK session for
-a given (topic, conversationId) — see main.py's _get_or_create_pos_session
+a given (topic, conversationId) — see modules/agent_runtime.py's _get_or_create_pos_session
 — so the agent DOES see prior turns of this conversation and can gather
 required fields across several messages before proposing (e.g. ask for the
 product, then the payment method, then propose). Only a server restart
 (in-memory session store) or a "clear history"/new-conversation action
 resets this.
 
-The tool writes the proposal into ToolContext.state, NOT anywhere durable —
-main.py reads it back from the SAME invocation's final session state
-(session.state, after the run, before that in-memory session is ever
-discarded) and returns it to the backend as `pendingAction`. The backend
+The tool writes the proposal into ToolContext.state, NOT anywhere durable.
+The route reads it from THIS turn's events (the tool event's state_delta —
+modules/pos_support.py, modules/whatsapp_conversation.py), never from
+session.state, which still holds earlier turns' proposals, and returns it to
+the backend as `pendingAction`. The backend
 (smartloans_backend/modules/posSupportChat.py) is what actually persists
 it (in-process, with a TTL) and is the ONLY place that ever executes the
 real write — this tool never calls the backend itself.

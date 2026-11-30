@@ -7,9 +7,10 @@ from fastapi import APIRouter
 from google.genai.types import Content, Part
 
 from modules.agent_runtime import (
-    _session_service, _get_or_create_pos_session, _pos_accounting_support_runner, _pos_clients_support_runner,
+    _get_or_create_pos_session, _pos_accounting_support_runner, _pos_clients_support_runner,
     _pos_expenses_support_runner, _pos_income_support_runner, _pos_rewards_support_runner,
 )
+from modules.pos_support import _run_support_turn
 from schemas.common import PendingAction
 from schemas.pos_support import (
     PosAccountingSupportRequest, PosAccountingSupportResponse, PosClientsSupportRequest, PosClientsSupportResponse,
@@ -44,19 +45,10 @@ async def support_pos_clients(req: PosClientsSupportRequest) -> PosClientsSuppor
         role="user",
         parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")],
     )
-    async for event in _pos_clients_support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass  # final text is read from session state via output_key below
-
-    updated = await _session_service.get_session(app_name="loan_agents_pos_clients_support", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("pos_clients_support_reply", "").strip()
+    reply, pending_raw = await _run_support_turn(_pos_clients_support_runner, user_id, session.id, message)
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
 
-    # propose_action (tools/pending_actions.py) writes here during THIS same
-    # invocation, before this in-memory session is ever discarded — no
-    # cross-request session persistence needed for this to work.
-    pending_raw = updated.state.get("pending_action")
     pending_action = PendingAction(**pending_raw) if isinstance(pending_raw, dict) else None
 
     return PosClientsSupportResponse(reply=reply, pendingAction=pending_action)
@@ -75,16 +67,10 @@ async def support_pos_income(req: PosIncomeSupportRequest) -> PosIncomeSupportRe
     )
     context = {"conversationId": req.conversationId, "companyId": req.companyId}
     message = Content(role="user", parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")])
-    async for event in _pos_income_support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass
-
-    updated = await _session_service.get_session(app_name="loan_agents_pos_income_support", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("pos_income_support_reply", "").strip()
+    reply, pending_raw = await _run_support_turn(_pos_income_support_runner, user_id, session.id, message)
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
 
-    pending_raw = updated.state.get("pending_action")
     pending_action = PendingAction(**pending_raw) if isinstance(pending_raw, dict) else None
 
     return PosIncomeSupportResponse(reply=reply, pendingAction=pending_action)
@@ -103,16 +89,10 @@ async def support_pos_expenses(req: PosExpensesSupportRequest) -> PosExpensesSup
     )
     context = {"conversationId": req.conversationId, "companyId": req.companyId}
     message = Content(role="user", parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")])
-    async for event in _pos_expenses_support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass
-
-    updated = await _session_service.get_session(app_name="loan_agents_pos_expenses_support", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("pos_expenses_support_reply", "").strip()
+    reply, pending_raw = await _run_support_turn(_pos_expenses_support_runner, user_id, session.id, message)
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
 
-    pending_raw = updated.state.get("pending_action")
     pending_action = PendingAction(**pending_raw) if isinstance(pending_raw, dict) else None
 
     return PosExpensesSupportResponse(reply=reply, pendingAction=pending_action)
@@ -131,12 +111,7 @@ async def support_pos_accounting(req: PosAccountingSupportRequest) -> PosAccount
     )
     context = {"conversationId": req.conversationId, "companyId": req.companyId}
     message = Content(role="user", parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")])
-    async for event in _pos_accounting_support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass
-
-    updated = await _session_service.get_session(app_name="loan_agents_pos_accounting_support", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("pos_accounting_support_reply", "").strip()
+    reply, _ = await _run_support_turn(_pos_accounting_support_runner, user_id, session.id, message)
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
     return PosAccountingSupportResponse(reply=reply)
@@ -156,12 +131,7 @@ async def support_pos_rewards(req: PosRewardsSupportRequest) -> PosRewardsSuppor
     )
     context = {"conversationId": req.conversationId, "companyId": req.companyId, "clientId": req.clientId}
     message = Content(role="user", parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")])
-    async for event in _pos_rewards_support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass
-
-    updated = await _session_service.get_session(app_name="loan_agents_pos_rewards_support", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("pos_rewards_support_reply", "").strip()
+    reply, _ = await _run_support_turn(_pos_rewards_support_runner, user_id, session.id, message)
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
     return PosRewardsSupportResponse(reply=reply)
