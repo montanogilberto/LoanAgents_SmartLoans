@@ -36,6 +36,12 @@ from agents.business_menu import business_menu_agent
 from agents.proof_of_address import proof_of_address_agent
 from agents.payroll_receipt import payroll_receipt_agent
 from agents.smart_score import smart_score_agent
+from agents.support import support_agent
+from agents.guarantor_documents import guarantor_documents_agent
+from agents.loan_signature_documents import loan_signature_documents_agent
+from agents.business_intake.agent import (
+    analyst_agent as intake_analyst_agent, understanding_agent as intake_understanding_agent,
+)
 
 root_agent = orchestrator_agent
 
@@ -77,5 +83,10 @@ __all__ = [
     "proof_of_address_agent",
     "payroll_receipt_agent",
     "smart_score_agent",
+    "support_agent",
+    "guarantor_documents_agent",
+    "loan_signature_documents_agent",
+    "intake_understanding_agent",
+    "intake_analyst_agent",
     "root_agent",
 ]
