@@ -10,7 +10,7 @@ from agents.ticket_extraction.matching import match_product
 from agents.ticket_extraction.proposal import build_proposal, evaluate
 from agents.ticket_extraction.reconcile import normalize_line_items, payment_label, reconcile
 from modules.agent_runtime import (
-    _session_service, _strip_json_fences, _product_extraction_runner, _product_web_lookup_runner,
+    _one_turn_session, _session_service, _strip_json_fences, _product_extraction_runner, _product_web_lookup_runner,
     _ticket_extraction_runner,
 )
 from modules.media import _sniff_image_mime
@@ -86,21 +86,21 @@ async def _extract_ticket_raw(ticket_bytes: bytes) -> tuple[object, dict]:
     ({} when unusable). Split out so ticket_eval/ can record the model's own
     output before any of our post-processing touches it."""
     user_id = f"ticket-{uuid.uuid4()}"
-    session = await _session_service.create_session(
+    async with _one_turn_session(
         app_name="loan_agents_ticket",
         user_id=user_id,
         session_id=str(uuid.uuid4()),
         state={"ticket_extraction_result": "{}"},
-    )
-    message = Content(role="user", parts=[
-        Part(text="Expense ticket photo is attached below."),
-        Part.from_bytes(data=ticket_bytes, mime_type=_sniff_image_mime(ticket_bytes)),
-    ])
-    async for event in _ticket_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass  # final text is read from session state via output_key below
+    ) as session:
+        message = Content(role="user", parts=[
+            Part(text="Expense ticket photo is attached below."),
+            Part.from_bytes(data=ticket_bytes, mime_type=_sniff_image_mime(ticket_bytes)),
+        ])
+        async for event in _ticket_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
+            if event.is_final_response() and event.content:
+                pass  # final text is read from session state via output_key below
 
-    updated = await _session_service.get_session(app_name="loan_agents_ticket", user_id=user_id, session_id=session.id)
+        updated = await _session_service.get_session(app_name="loan_agents_ticket", user_id=user_id, session_id=session.id)
     raw = updated.state.get("ticket_extraction_result", "{}")
     try:
         result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
@@ -117,22 +117,22 @@ async def _extract_ticket_raw(ticket_bytes: bytes) -> tuple[object, dict]:
 async def _extract_product_label_raw(images: list[bytes]) -> dict:
     """Runs the product label agent on 1-3 photos; {} when unusable."""
     user_id = f"product-{uuid.uuid4()}"
-    session = await _session_service.create_session(
+    async with _one_turn_session(
         app_name="loan_agents_product",
         user_id=user_id,
         session_id=str(uuid.uuid4()),
         state={"product_extraction_result": "{}"},
-    )
-    parts = [Part(text=f"{len(images)} photo(s) of the SAME product are attached below.")]
-    for n, img in enumerate(images, start=1):
-        parts.append(Part(text=f"Photo {n}:"))
-        parts.append(Part.from_bytes(data=img, mime_type=_sniff_image_mime(img)))
-    message = Content(role="user", parts=parts)
-    async for event in _product_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-        if event.is_final_response() and event.content:
-            pass  # final text is read from session state via output_key below
+    ) as session:
+        parts = [Part(text=f"{len(images)} photo(s) of the SAME product are attached below.")]
+        for n, img in enumerate(images, start=1):
+            parts.append(Part(text=f"Photo {n}:"))
+            parts.append(Part.from_bytes(data=img, mime_type=_sniff_image_mime(img)))
+        message = Content(role="user", parts=parts)
+        async for event in _product_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
+            if event.is_final_response() and event.content:
+                pass  # final text is read from session state via output_key below
 
-    updated = await _session_service.get_session(app_name="loan_agents_product", user_id=user_id, session_id=session.id)
+        updated = await _session_service.get_session(app_name="loan_agents_product", user_id=user_id, session_id=session.id)
     raw = updated.state.get("product_extraction_result", "{}")
     try:
         result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
@@ -164,21 +164,21 @@ async def _web_lookup_raw(req: ProductWebLookupRequest) -> tuple[dict, list[dict
     is read from THIS turn's events (never a stale session value) and the sources
     from the events' grounding metadata, not from what the model says."""
     user_id = f"product-web-{uuid.uuid4()}"
-    session = await _session_service.create_session(
-        app_name="loan_agents_product_web", user_id=user_id, session_id=str(uuid.uuid4()))
     query = json.dumps({"store": req.merchantName, "itemCode": req.code, "ticketDescription": req.ticketName,
                         "country": req.country, "currency": req.currency}, ensure_ascii=False)
     text, sources, seen = "", [], set()
-    async for event in _product_web_lookup_runner.run_async(
-            user_id=user_id, session_id=session.id, new_message=Content(role="user", parts=[Part(text=query)])):
-        grounding = getattr(event, "grounding_metadata", None)
-        for chunk in (getattr(grounding, "grounding_chunks", None) or []):
-            web = getattr(chunk, "web", None)
-            if web and web.uri and web.uri not in seen:
-                seen.add(web.uri)
-                sources.append({"title": web.title or "", "url": web.uri})
-        if event.is_final_response() and event.content and event.content.parts:
-            text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False))
+    async with _one_turn_session(
+            app_name="loan_agents_product_web", user_id=user_id, session_id=str(uuid.uuid4())) as session:
+        async for event in _product_web_lookup_runner.run_async(
+                user_id=user_id, session_id=session.id, new_message=Content(role="user", parts=[Part(text=query)])):
+            grounding = getattr(event, "grounding_metadata", None)
+            for chunk in (getattr(grounding, "grounding_chunks", None) or []):
+                web = getattr(chunk, "web", None)
+                if web and web.uri and web.uri not in seen:
+                    seen.add(web.uri)
+                    sources.append({"title": web.title or "", "url": web.uri})
+            if event.is_final_response() and event.content and event.content.parts:
+                text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False))
     try:
         parsed = json.loads(_strip_json_fences(text)) if text else {}
     except json.JSONDecodeError:

@@ -279,7 +279,8 @@ Found while mapping. None belong in the move commits.
    cheap. Not a pure move: the copies differ slightly (`/transfers/extract-evidence`
    passes no session_id; ticket keeps `raw`; label/ticket do an enum JSON round-trip), so
    it's a behavior change to review on its own.
-2. **Fresh sessions are never deleted (likely memory leak).** Those 12 endpoints create
+2. ✅ **Fixed 2026-11-30** (`_one_turn_session` in `modules/agent_runtime.py`, `tests/test_session_cleanup.py`;
+   live: before, 6 image calls left 6 sessions; after, none). Was: **Fresh sessions are never deleted (likely memory leak).** Those 12 endpoints create
    a session per call and never delete it; `InMemorySessionService` keeps its events,
    which include the user message — for `/extract-id-fields` and `/validate-face` that's
    the INE photos, five face photos and the presence video, per call, until the process
