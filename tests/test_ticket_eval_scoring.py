@@ -119,7 +119,7 @@ def test_find_tickets_ignores_templates_and_unlabelled(tmp_path):
 
 
 def test_rescore_reads_saved_run(tmp_path, capsys):
-    from main import _build_ticket_response
+    from modules.pos_catalog import _build_ticket_response
     run, expected = tmp_path / "run", tmp_path / "expected"
     run.mkdir(); expected.mkdir()
     pred = _predicted(ticketDate="2026-10-01")

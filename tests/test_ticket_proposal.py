@@ -148,7 +148,8 @@ def test_saved_total_is_guarded_against_the_ticket_total():
 
 # ── wired into the real response builder ─────────────────────────────────────
 def test_extract_ticket_response_carries_proposal_and_verdict():
-    import main
+    from modules.pos_catalog import _build_ticket_response
+    from schemas.common import RecordMatch
     result = {
         "isPurchaseTicket": True, "confidence": 0.9, "merchantName": "Sam's Club", "total": 935.95,
         "paymentType": "TARJETA", "lineItems": [
@@ -156,11 +157,11 @@ def test_extract_ticket_response_carries_proposal_and_verdict():
             {"name": "Suavizante", "quantity": 2, "unitPrice": 0, "lineTotal": 429.96},
         ],
     }
-    resp = main._build_ticket_response(result, main.RecordMatch(status="NEW"),
-                                       [main.RecordMatch(status="NEW"), main.RecordMatch(status="MATCHED", id=12, name="Suavizante Suavitel")])
+    resp = _build_ticket_response(result, RecordMatch(status="NEW"),
+                                  [RecordMatch(status="NEW"), RecordMatch(status="MATCHED", id=12, name="Suavizante Suavitel")])
     assert resp.proposal.supplier.action == "create"
     assert [l.action for l in resp.proposal.lines] == ["create", "use"]
     assert resp.proposal.lines[1].unitCost == 214.98
     assert resp.verdict.ready is False and any("no está registrado" in r for r in resp.verdict.reasons)
     # a response with nothing usable still serializes with a proposal (never crashes)
-    assert main._build_ticket_response({}).proposal is not None
+    assert _build_ticket_response({}).proposal is not None

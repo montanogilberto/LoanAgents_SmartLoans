@@ -149,7 +149,7 @@ def test_suggested_name_does_not_repeat_the_brand():
 # ── duplicate lookup ─────────────────────────────────────────────────────────
 
 def test_existing_product_by_barcode_wins():
-    from main import _find_existing_product
+    from modules.pos_catalog import _find_existing_product
     products = [{"productId": 7, "name": "Suero Electrolit Manzana", "barCode": "7501125104350"},
                 {"productId": 9, "name": "Garrafón 20 L", "barCode": ""}]
     match, by = _find_existing_product(reconcile(_label(), today=TODAY), products)
@@ -157,14 +157,14 @@ def test_existing_product_by_barcode_wins():
 
 
 def test_no_barcode_falls_back_to_name():
-    from main import _find_existing_product
+    from modules.pos_catalog import _find_existing_product
     products = [{"productId": 7, "name": "Electrolit Suero Rehidratante Manzana 1000 ml", "barCode": ""}]
     match, by = _find_existing_product(reconcile(_label(barCode=""), today=TODAY), products)
     assert match.status == "MATCHED" and match.id == 7 and by == "name"
 
 
 def test_unrelated_catalog_is_new():
-    from main import _find_existing_product
+    from modules.pos_catalog import _find_existing_product
     products = [{"productId": 9, "name": "Garrafón 20 L", "barCode": "7500000000007"}]
     match, by = _find_existing_product(reconcile(_label(), today=TODAY), products)
     assert match.status == "NEW" and by == ""

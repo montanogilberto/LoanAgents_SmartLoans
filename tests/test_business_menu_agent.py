@@ -7,6 +7,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from google.genai.types import Content, Part
+from modules import agent_runtime
+from routes_ import signup as signup_routes
 
 
 def _final(text):
@@ -21,8 +23,8 @@ def _fake_runner(monkeypatch, text, seen=None):
         if seen is not None:
             seen["parts"] = new_message.parts
         yield _final(text)
-    monkeypatch.setattr(main._business_menu_runner, "run_async", run_async)
-    main._menu_calls.clear()
+    monkeypatch.setattr(agent_runtime._business_menu_runner, "run_async", run_async)
+    signup_routes._menu_calls.clear()
 
 
 def _xlsx(rows):
@@ -94,7 +96,7 @@ def test_unreadable_material_returns_no_items(monkeypatch):
 
 def test_bad_inputs():
     import main
-    main._menu_calls.clear()
+    signup_routes._menu_calls.clear()
     c = TestClient(main.app)
     assert c.post("/signup/business-menu", json={}).status_code == 400
     assert c.post("/signup/business-menu", json={"fileName": "a.zip", "mimeType": "application/zip",

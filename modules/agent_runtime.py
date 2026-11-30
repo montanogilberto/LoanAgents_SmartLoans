@@ -5,6 +5,7 @@ billing), and the session / one-shot run helpers.
 """
 import json
 import uuid
+from contextlib import asynccontextmanager
 
 from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
@@ -53,6 +54,55 @@ async def _get_or_create_pos_session(app_name: str, user_id: str, session_id: st
     return await _session_service.create_session(
         app_name=app_name, user_id=user_id, session_id=session_id, state=initial_state,
     )
+
+
+@asynccontextmanager
+async def _one_turn_session(*, app_name: str, user_id: str, state: dict | None = None, session_id: str | None = None):
+    """A session for exactly one agent run, deleted when the block ends (even on error).
+
+    Per-request sessions used to stay in InMemorySessionService for the life of the
+    process with all their events — the user message's inline INE photos, face photos and
+    presence video included (2026-11-30). Read results with get_session INSIDE the block:
+    it returns a copy, so the copy stays usable after the session is gone."""
+    session = await _session_service.create_session(
+        app_name=app_name, user_id=user_id, session_id=session_id, state=state)
+    try:
+        yield session
+    finally:
+        await _session_service.delete_session(app_name=app_name, user_id=user_id, session_id=session.id)
+        # InMemorySessionService keeps an empty dict per user id after its last session is
+        # deleted, and these user ids are mostly unique per request: drop it too.
+        users = _session_service.sessions.get(app_name, {})
+        if user_id in users and not users[user_id]:
+            del users[user_id]
+
+
+async def _run_agent_once(runner, *, app_name: str, user_id: str, message: Content, state: dict,
+                          session_id: str | None = None) -> dict:
+    """Runs the agent once on a throwaway session and returns that session's final state.
+
+    The session is fresh, so its state holds only this run's output_key values, or the
+    seeded `state` defaults when the model wrote nothing. Persistent chats (POS support,
+    WhatsApp) must not use this: their state still carries earlier turns."""
+    async with _one_turn_session(app_name=app_name, user_id=user_id, state=state,
+                                 session_id=session_id or str(uuid.uuid4())) as session:
+        async for _event in runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
+            pass
+        updated = await _session_service.get_session(app_name=app_name, user_id=user_id, session_id=session.id)
+    return updated.state
+
+
+def _json_output(state: dict, key: str) -> tuple[object, object]:
+    """(raw, parsed) for a JSON output_key. raw is what the model left (a str, or already a
+    dict with output_schema); parsed is that through json.loads after stripping ``` fences,
+    {} when it isn't JSON. Callers still check the type where they need a dict."""
+    raw = state.get(key, "{}")
+    try:
+        return raw, (json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw)
+    except json.JSONDecodeError:
+        return raw, {}
+
+
 _negotiate_runner = MeteredRunner(agent=orchestrator_agent, app_name="loan_agents", session_service=_session_service)
 _support_runner = MeteredRunner(agent=support_agent, app_name="loan_agents_support", session_service=_session_service)
 _contract_runner = MeteredRunner(agent=contract_agent, app_name="loan_agents_contract", session_service=_session_service)

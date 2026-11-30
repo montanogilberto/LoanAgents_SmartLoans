@@ -1,6 +1,13 @@
 # main.py refactor — dependency map and migration blueprint
 
-Status: Phases 0–2 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+Status: all phases done (2026-11-30). main.py went from 2,694 lines to 127 and now only assembles the
+app. Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+
+End check against that original: all 200 top-level names exist exactly once (plus one `logger =
+logging.getLogger("main")` per module that logs), 197 moved definitions are source-identical, every
+comment survived except the two `# ── Product …` section dividers (now the `pos_catalog` module docstrings),
+same route set, same middleware, 26 runners on one session service, OpenAPI snapshot unchanged, and
+no test or tool reaches into `main` for anything but `main.app`.
 
 Goal: a modular monolith. Same `uvicorn main:app`, same paths, contracts, runners,
 `app_name`s, session keys and in-process state. Moving code and changing code are
@@ -67,23 +74,23 @@ none): `intake_router`, `site_router`, `voice_router`, `collections_voice_router
 
 ## 2. Shared pieces (what crosses domain lines)
 
-These decide where files go. Anything used by 2+ domains goes to `app/core` or
-`app/schemas/common.py`; everything else stays in its domain.
+These decide where files go. Anything used by 2+ domains goes to `modules/agent_runtime.py`, `modules/media.py` or
+`schemas/common.py`; everything else stays in its domain.
 
 | Symbol | Line | Used by | Goes to |
 |---|---|---|---|
-| `_session_service` | 166 | every endpoint, 26 runners, tests (`.sessions`) | `app/core/runtime.py` — **one instance** |
-| 26 `MeteredRunner`s | 187–214 | one endpoint each (WA has 2) | `app/core/runtime.py` |
-| `_get_or_create_pos_session` | 169 | 5 POS support + WhatsApp | `app/core/runtime.py` |
-| `_run_one_shot_json` | 2089 | WA classifier, WA insights, service finder | `app/core/runtime.py` |
-| `_run_one_shot_parts` | 2535 | business menu | `app/core/runtime.py` |
-| `_strip_json_fences` | 156 | 15 call sites | `app/core/runtime.py` |
-| `_decode_image`, `_fetch_image_bytes`, `_resolve_image` | 525–542 | identity, transfers, tickets, product label | `app/core/media.py` |
-| `_sniff_image_mime` | 1177 | ticket, product label | `app/core/media.py` |
-| `PendingAction` | 1594 | POS support (3) + WhatsApp | `app/schemas/common.py` |
-| `RecordMatch`, `MatchCandidate` | 1067–1082 | ticket, product label, web lookup | `app/schemas/common.py` (or `schemas/pos_catalog.py` — all three are catalog) |
-| `_signup_rate_limit` | 2440 | service finder + business menu | `app/api/signup.py` |
-| `logger`, `logging.basicConfig` | 74–80 | everything; `test_aval_voice` imports `main` **just to configure logging** | `app/application.py`, must still run on `import main` |
+| `_session_service` | 166 | every endpoint, 26 runners, tests (`.sessions`) | `modules/agent_runtime.py` — **one instance** |
+| 26 `MeteredRunner`s | 187–214 | one endpoint each (WA has 2) | `modules/agent_runtime.py` |
+| `_get_or_create_pos_session` | 169 | 5 POS support + WhatsApp | `modules/agent_runtime.py` |
+| `_run_one_shot_json` | 2089 | WA classifier, WA insights, service finder | `modules/agent_runtime.py` |
+| `_run_one_shot_parts` | 2535 | business menu | `modules/agent_runtime.py` |
+| `_strip_json_fences` | 156 | 15 call sites | `modules/agent_runtime.py` |
+| `_decode_image`, `_fetch_image_bytes`, `_resolve_image` | 525–542 | identity, transfers, tickets, product label | `modules/media.py` |
+| `_sniff_image_mime` | 1177 | ticket, product label | `modules/media.py` |
+| `PendingAction` | 1594 | POS support (3) + WhatsApp | `schemas/common.py` |
+| `RecordMatch`, `MatchCandidate` | 1067–1082 | ticket, product label, web lookup | `schemas/common.py` (or `schemas/pos_catalog.py` — all three are catalog) |
+| `_signup_rate_limit` | 2440 | service finder + business menu | `routes_/signup.py` |
+| `logger`, `logging.basicConfig` | 74–80 | everything; `test_aval_voice` imports `main` **just to configure logging** | `main.py`, must still run on `import main` |
 | `Runner` import | 31 | nothing (`noqa: F401`) | drop |
 | `_classify_whatsapp_topic` | 2131 | tests only | keep beside `_classify_whatsapp_message` |
 
@@ -91,10 +98,10 @@ These decide where files go. Anything used by 2+ domains goes to `app/core` or
 
 | Global | Line | Lifecycle | Rule |
 |---|---|---|---|
-| `_session_service` | 166 | process | single module-level instance in `core/runtime.py`; every other module imports it |
+| `_session_service` | 166 | process | single module-level instance in `modules/agent_runtime.py`; every other module imports it |
 | `_CLOSED_WHATSAPP_CHATS` | 2026 | process; discarded on idle expiry (2180) | lives in the WhatsApp conversation module, next to the code that mutates it |
 | `_HANDOFF_WHATSAPP_CHATS` | 2030 | same | same |
-| `_finder_calls` | 2420 | process, per-IP deques | in `api/signup.py` |
+| `_finder_calls` | 2420 | process, per-IP deques | in `routes_/signup.py` |
 | `_menu_calls` | 2504 | same | same |
 
 All are module-level objects; importing them from their new home keeps one instance.
@@ -126,13 +133,18 @@ support_whatsapp_reservations (2162)          ← orchestration, owns the 2 stat
 Everything except the endpoint body is pure (no I/O, no state) — that's what makes
 the split safe. Suggested files (3, not 6 — `routing` alone would be 25 lines):
 
-- `services/whatsapp/rules.py` — every pure function and regex above (stage, outcome,
+- `modules/whatsapp_rules.py` — every pure function and regex above (stage, outcome,
   route, courtesy words, reply cleanup, name cleanup).
-- `services/whatsapp/classifier.py` — `_classify_whatsapp_message`, `_classify_whatsapp_topic`,
+- `modules/whatsapp_classifier.py` — `_classify_whatsapp_message`, `_classify_whatsapp_topic`,
   `_WHATSAPP_TOPIC_TIMEOUT_SECONDS`.
-- `services/whatsapp/conversation.py` — the turn (today's endpoint body), the two state
+- `modules/whatsapp_conversation.py` — the turn (today's endpoint body), the two state
   sets, `_WHATSAPP_SESSION_IDLE_SECONDS`, `_WEEKDAYS_ES`, `_CLIENT_STATUSES`.
-- `api/whatsapp.py` — both routes (reservations + insights), calling the above.
+- `routes_/whatsapp.py` — both routes (reservations + insights), calling the above.
+  As built: the reservations turn stays one function in `modules/whatsapp_conversation.py`
+  (its docstring is the OpenAPI description) and `routes_/whatsapp.py` registers it with
+  `router.post(...)(support_whatsapp_reservations)`, so handler, name and docs are unchanged.
+  Live run 2026-11-29, 3 runs: answer 3/3, goodbye closes 3/3, "ok" after close silent 3/3,
+  booking request handled 3/3; slowest turn 4.6 s.
 
 ---
 
@@ -154,7 +166,7 @@ the split safe. Suggested files (3, not 6 — `routing` alone would be 25 lines)
    "succeed" but patch the wrong module: the endpoint keeps calling the real classifier
    (a live Gemini call) or the real backend. Each must be retargeted to the module that
    *calls* the function, in the same commit as the move — e.g.
-   `monkeypatch.setattr(conversation, "_classify_whatsapp_message", …)`.
+   `monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", …)`.
 
 **Decision: no compatibility re-exports in `main.py`.** Tests and `ticket_eval` move to
 the new import paths in the same commit as the code they cover. A shim would hide
@@ -162,55 +174,65 @@ category 3 and turn `main.py` back into a junk drawer.
 
 ---
 
-## 5. Target layout (leaner than the first draft)
+## 5. Target layout — POS GMO conventions
+
+Follows the ecosystem layout (`Agent_POSGMO/CLAUDE.md` → "Backend Folder Structure",
+`Conventions/repo_conventions.json`; same shape as `smartloans_backend`). The
+`api/ services/ core/` layout of the first draft is the one the factory records as
+"never adopted", so it isn't used.
 
 ```
-main.py                       from app.application import create_app; app = create_app()
-app/
-  application.py              logging config, FastAPI, metering middleware, CORS, all include_router
-  core/runtime.py             session service, 26 runners, session + one-shot helpers, _strip_json_fences
-  core/media.py               image decode/fetch/resolve, mime sniff
-  schemas/common.py           PendingAction, RecordMatch, MatchCandidate
-  schemas/<domain>.py         one per api module
-  api/loans.py                /negotiate, /analyze-proposal, /contract
-  api/identity.py             /extract-id-fields, /validate-face
-  api/transfers.py            /validate-transfer-evidence, /transfers/extract-evidence
-  api/pos_operations.py       cash-register, expenses/categorize, clients/follow-up, orders/triage
-  api/pos_catalog.py          expenses/extract-ticket, products/extract-label, products/web-lookup
-  api/pos_support.py          5 × /support/pos-*
-  api/whatsapp.py             whatsapp-reservations, whatsapp-insights
-  api/signup.py               service-finder, business-menu, rate limit + its dicts
-  services/loans.py           _traffic_light, NEAR_LIMIT_SHARE
-  services/pos_catalog.py     _extract_ticket_raw, _build_ticket_response, _extract_product_label_raw,
-                              _find_existing_product, _web_lookup_raw
-  services/signup.py          _finder_response, _business_menu_response + limits
-  services/whatsapp/          rules.py, classifier.py, conversation.py (§3)
+main.py                       app, logging, CORS, metering middleware, every include_router, /health
+routes_/<name>.py             thin APIRouter (`router = APIRouter()`), no business logic
+schemas/<name>.py             Pydantic request/response models for routes_/<name>.py
+modules/<name>.py             logic: agent runs, reconciliation, rules decided in code
+agents/<name>/                agent.py + prompt.py (unchanged, repo CLAUDE.md §2)
+tools/                        backend REST client, propose_action (unchanged)
 ```
 
-`/health` goes in `application.py`.
+| File | Holds |
+|---|---|
+| `modules/agent_runtime.py` | the one session service, 26 runners, session + one-shot helpers, `_strip_json_fences` |
+| `modules/media.py` | image decode/fetch/resolve, mime sniff |
+| `schemas/common.py` | `PendingAction`, `RecordMatch`, `MatchCandidate` |
+| `routes_/loans.py` + `modules/loans.py` | /negotiate, /analyze-proposal, /contract; `_traffic_light`, `NEAR_LIMIT_SHARE` |
+| `routes_/identity.py` | /extract-id-fields, /validate-face |
+| `routes_/transfers.py` | /validate-transfer-evidence, /transfers/extract-evidence |
+| `routes_/pos_operations.py` | cash-register, expenses/categorize, clients/follow-up, orders/triage |
+| `routes_/pos_catalog.py` + `modules/pos_catalog.py` | expenses/extract-ticket, products/extract-label, products/web-lookup; ticket/label/web-lookup runs and matching |
+| `routes_/pos_support.py` | 5 × /support/pos-* |
+| `routes_/whatsapp.py` + `modules/whatsapp_rules.py`, `modules/whatsapp_classifier.py`, `modules/whatsapp_conversation.py` | whatsapp-reservations, whatsapp-insights (§3) |
+| `routes_/signup.py` + `modules/signup.py` | service-finder, business-menu, rate limit; response sanitizers |
 
-Changes from the first draft, and why:
+Each `schemas/<name>.py` goes with the `routes_/<name>.py` of the same name.
 
-- **No `core/config.py, logging.py, middleware.py, cors.py`.** Those are ~70 lines
-  together; `config/settings.py` already exists. One `application.py`.
-- **A service file only where there's logic.** 12 endpoints are "build context → run
-  agent → map JSON"; splitting each into api + service doubles the files and adds
-  nothing. Those stay whole in the api module. Services exist for tickets/products,
-  WhatsApp, the traffic light and the signup sanitizers.
-- **No per-topic support services.** The 5 POS support endpoints are the same 30 lines
-  with a different runner and key — one module, and later (§7) one helper.
+Conventions applied:
+
+- **`main.py` registers every router**, like the backend's `main.py`, in the original
+  endpoint order. No app factory.
+- **Folders have no `__init__.py`**, like `routes_/`, `modules/` and `schemas/` in the
+  backend.
+- **File names are snake_case**, which differs from the backend's camelCase
+  (`customerProofDocuments.py`). This repo's own files are snake_case (`tools/backend_api.py`,
+  `agents/whatsapp_reservations/`, `smart_score_api.py`), and the repo's rules win on
+  conflict. Decided 2026-11-29: snake_case stays.
+- **Flat `modules/`**, no subfolders (WhatsApp is three `whatsapp_*.py` files).
+- **A `modules/` file only where there's logic.** 12 endpoints are "build context → run
+  agent → map JSON"; those stay whole in their `routes_/` file. Logic modules exist for
+  tickets/products, WhatsApp, the traffic light and the signup sanitizers.
+- **No per-topic support modules.** The 5 POS support endpoints are the same 30 lines
+  with a different runner and key: one file, and later (§7) one helper.
 - **Ticket extraction is catalog, not POS operations.** It shares `RecordMatch`,
   `match_product` and `list_products` with label reading and web lookup.
 - **Keep `agents/*/reconcile.py, proposal.py, matching.py` and `agents/id_document/`
-  where they are.** They're already the domain logic; services import them.
-- **Adding an agent** = agent package + one runner line in `core/runtime.py` + an
-  endpoint in the domain's api module (+ `include_router` only for a new domain). No
-  auto-discovery registry — it'd hide which runner/app_name an endpoint uses.
-- Name check: a package called `app` next to `main.app` reads ambiguously; fine if
-  `main.py` only does `from app.application import create_app`. Azure's startup command
-  is set in the portal (the workflow just zips `./*`), so confirm it is
-  `uvicorn main:app`/gunicorn `main:app` before Phase 1 — the new `app/` folder ships
-  automatically either way.
+  where they are.** They're already the domain logic; `modules/` imports them.
+- **Adding an agent** = agent package + one runner line in `modules/agent_runtime.py` + an
+  endpoint in the domain's `routes_/` file (+ `include_router` in `main.py` only for a new
+  domain). No auto-discovery registry: it would hide which runner/app_name an endpoint uses.
+- The older top-level routers (`intake_api.py`, `collections_api.py`, `smart_score_api.py`,
+  `proof_documents_api.py`) could move into `routes_/` too. That's outside this refactor.
+- Azure's startup command is set in the portal (the workflow just zips `./*`, so the new
+  folders ship). Confirm it is `uvicorn main:app` / gunicorn `main:app`.
 
 ---
 
@@ -223,13 +245,19 @@ update test imports/patch targets, then `pytest` green + OpenAPI dump identical.
 | # | Phase | Moves | Tests to retarget |
 |---|---|---|---|
 | 0 | Prep | commit WIP; fix the stale negotiation test; OpenAPI snapshot | — |
-| 1 | Infrastructure ✅ | `application.py` (`create_app()`), `core/runtime.py`, `core/media.py`, `schemas/common.py`. Endpoints stay in main.py and import these | none yet: main still imports the runners, `_session_service` and `RecordMatch` because its endpoints use them, so `main.X` keeps resolving to the same objects. Retarget each when its endpoint moves |
-| 2 | Loans + identity + transfers ✅ | 3 api modules, `services/loans.py` | test_new_borrower_rate (`_traffic_light`) |
-| 3 | POS operations | 4 one-shot endpoints | none |
-| 4 | POS catalog | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
-| 5 | POS support | 5 endpoints | none |
-| 6 | WhatsApp | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
-| 7 | Signup | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
+| 1 | Infrastructure ✅ | `modules/agent_runtime.py`, `modules/media.py`, `schemas/common.py`. App setup and router registration stay in main.py. Endpoints stay in main.py and import these | none yet: main still imports the runners, `_session_service` and `RecordMatch` because its endpoints use them, so `main.X` keeps resolving to the same objects. Retarget each when its endpoint moves |
+| 2 | Loans + identity + transfers ✅ | `routes_/{loans,identity,transfers}.py`, `schemas/` of the same names, `modules/loans.py` | test_new_borrower_rate (`_traffic_light`) |
+| 3 | POS operations ✅ | 4 one-shot endpoints | none |
+| 4 | POS catalog ✅ | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
+| 5 | POS support ✅ | 5 endpoints | none |
+| 6 | WhatsApp ✅ | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
+| 7 | Signup ✅ | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
+
+**Route order.** From Phase 3 on, a domain whose endpoints weren't next to each other in
+main.py is registered as one router, so those endpoints move earlier in `app.routes`.
+Matching can't change: every moved path is static, the only parameterized path is
+`/site/admin/leads/{lead_id}` (a different prefix), and there are no duplicate paths. The per-phase check is
+therefore same route set + no duplicates + OpenAPI snapshot, not same order.
 
 **Logger names.** Endpoints log through `logging.getLogger(__name__)`, so today every line is
 `main: …`. A module that takes over an endpoint should use `logging.getLogger("main")` so
@@ -245,19 +273,23 @@ and latency as before the move. A pure move shouldn't change it — the run prov
 
 Found while mapping. None belong in the move commits.
 
-1. **One runner helper.** 12 endpoints repeat create session → run → get session →
+1. ✅ **Done 2026-11-30**: `_run_agent_once` + `_json_output` in `modules/agent_runtime.py` replace the
+   14 run-and-parse copies (net −161 lines, not the ~250 estimated). Per-endpoint post-processing
+   (ticket/label type check and enum round-trip, face audit log) stays at the call site. Was: **One runner helper.** 12 endpoints repeat create session → run → get session →
    `state[key]` → strip fences → `json.loads`. A `run_agent_json(runner, app_name,
    output_key, message, user_prefix)` deletes ~250 lines and is what makes a new agent
    cheap. Not a pure move: the copies differ slightly (`/transfers/extract-evidence`
    passes no session_id; ticket keeps `raw`; label/ticket do an enum JSON round-trip), so
    it's a behavior change to review on its own.
-2. **Fresh sessions are never deleted (likely memory leak).** Those 12 endpoints create
+2. ✅ **Fixed 2026-11-30** (`_one_turn_session` in `modules/agent_runtime.py`, `tests/test_session_cleanup.py`;
+   live: before, 6 image calls left 6 sessions; after, none). Was: **Fresh sessions are never deleted (likely memory leak).** Those 12 endpoints create
    a session per call and never delete it; `InMemorySessionService` keeps its events,
    which include the user message — for `/extract-id-fields` and `/validate-face` that's
    the INE photos, five face photos and the presence video, per call, until the process
    restarts. `_run_one_shot_json` already deletes for exactly this reason. Verify by
    counting `_session_service.sessions["loan_agents_face"]` after a few calls.
-3. **POS support reads stale state.** The 5 `/support/pos-*` sessions persist per
+3. ✅ **Fixed 2026-11-30** (`modules/pos_support.py`, `tests/test_pos_support_turns.py`; live: the
+   old code re-sent a CREATE_CLIENT proposal on an unrelated next turn 3/3, the fix 0/3). Was: **POS support reads stale state.** The 5 `/support/pos-*` sessions persist per
    conversation, but the reply comes from `state[output_key]` and `pending_action` from
    state — the exact bug WhatsApp fixed (CLAUDE.md §2): an empty model turn returns the
    previous reply, and a proposal from turn N is returned again on turn N+1 (nothing
@@ -267,4 +299,4 @@ Found while mapping. None belong in the move commits.
    `get_available_credit`, `get_client_loans` run synchronously on the event loop;
    other endpoints use `asyncio.to_thread`.
 5. **Face validation logs with `print()`**, not `logger` — fine in Azure today, but it
-   bypasses the logging config `application.py` will own.
+   bypasses the logging config in `main.py`.

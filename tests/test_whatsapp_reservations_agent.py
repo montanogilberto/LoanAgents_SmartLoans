@@ -9,6 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from retrieval.contracts import CONTRACTS
+from modules import agent_runtime, whatsapp_conversation, whatsapp_rules  # noqa: E402
+from schemas import whatsapp as whatsapp_schemas  # noqa: E402
 
 _VALID = {"reservationServiceId": 1, "reservationDate": "2026-09-26",
           "timeSlot": "11:00", "clientName": "Ana"}
@@ -76,11 +78,11 @@ def _call_route(monkeypatch, **overrides):
     async def fake_topic(message, previous_reply):
         return {"topic": None, "outcome": None}
 
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", fake_run_async)
-    monkeypatch.setattr(main, "_classify_whatsapp_message", fake_topic)
-    req = main.WhatsAppReservationsRequest(
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", fake_run_async)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", fake_topic)
+    req = whatsapp_schemas.WhatsAppReservationsRequest(
         **{"companyId": 1, "phone": "+526621234567", "message": "hola", **overrides})
-    resp = asyncio.run(main.support_whatsapp_reservations(req))
+    resp = asyncio.run(whatsapp_conversation.support_whatsapp_reservations(req))
     return main, seen, resp
 
 
@@ -101,13 +103,13 @@ def test_route_starts_fresh_session_after_idle(monkeypatch):
     main, seen, _ = _call_route(monkeypatch, branchId=9, phone="+520000000009")
     uid = seen["user_id"]
     app = "loan_agents_whatsapp_reservations"
-    session = asyncio.run(main._session_service.get_session(app_name=app, user_id=uid, session_id=uid))
+    session = asyncio.run(agent_runtime._session_service.get_session(app_name=app, user_id=uid, session_id=uid))
     session.state["marker"] = "old"
-    stored = main._session_service.sessions[app][uid][uid]
+    stored = agent_runtime._session_service.sessions[app][uid][uid]
     stored.state["marker"] = "old"
-    stored.last_update_time -= main._WHATSAPP_SESSION_IDLE_SECONDS + 1
+    stored.last_update_time -= whatsapp_conversation._WHATSAPP_SESSION_IDLE_SECONDS + 1
     _call_route(monkeypatch, branchId=9, phone="+520000000009")
-    fresh = asyncio.run(main._session_service.get_session(app_name=app, user_id=uid, session_id=uid))
+    fresh = asyncio.run(agent_runtime._session_service.get_session(app_name=app, user_id=uid, session_id=uid))
     assert "marker" not in fresh.state
 
 
@@ -171,7 +173,7 @@ def test_route_stores_sender_phone_in_session_state(monkeypatch):
     import asyncio
     main, seen, _ = _call_route(monkeypatch, branchId=4, phone="+520000000044")
     uid = seen["user_id"]
-    session = asyncio.run(main._session_service.get_session(
+    session = asyncio.run(agent_runtime._session_service.get_session(
         app_name="loan_agents_whatsapp_reservations", user_id=uid, session_id=uid))
     assert session.state["wa_customer_phone"] == "+520000000044"
     assert session.state["wa_company_id"] == 1
@@ -183,7 +185,7 @@ def test_empty_model_turn_never_returns_the_previous_reply(monkeypatch):
     import asyncio
     main, seen, _ = _call_route(monkeypatch, branchId=5, phone="+520000000055")
     uid = seen["user_id"]
-    stored = main._session_service.sessions["loan_agents_whatsapp_reservations"][uid][uid]
+    stored = agent_runtime._session_service.sessions["loan_agents_whatsapp_reservations"][uid][uid]
     stored.state["whatsapp_reservations_reply"] = "MENU DEL TURNO ANTERIOR"
     _, seen2, resp = _call_route(monkeypatch, branchId=5, phone="+520000000055")
     assert resp.reply != "MENU DEL TURNO ANTERIOR"
@@ -289,7 +291,7 @@ ASK_MORE = "¿Hay algo más en lo que te pueda ayudar?\n1. Sí\n2. No"
 
 
 def test_conversation_stage_tracks_the_closing_flow():
-    from main import _conversation_stage
+    from modules.whatsapp_rules import _conversation_stage
     assert _conversation_stage("", "a qué hora abren", ASK_FEEDBACK, None) == ("feedback_asked", None)
     assert _conversation_stage(ASK_FEEDBACK, "1", ASK_MORE, None) == ("more_asked", "yes")
     assert _conversation_stage(ASK_FEEDBACK, "gracias 👍", ASK_MORE, None) == ("more_asked", "yes")
@@ -298,7 +300,7 @@ def test_conversation_stage_tracks_the_closing_flow():
 
 
 def test_conversation_stage_flags_unhappy_handoff_and_open_chats():
-    from main import _conversation_stage
+    from modules.whatsapp_rules import _conversation_stage
     assert _conversation_stage(ASK_FEEDBACK, "2", "¿Qué faltó?", None) == ("open", "no")
     assert _conversation_stage("", "quiero hablar con alguien", "Te contactan pronto.", "REQUEST_HUMAN") == ("handoff", None)
     assert _conversation_stage("", "x", "Lavado mañana 10:00. ¿Confirmas?", "CREATE_RESERVATION") == ("awaiting_confirmation", None)
@@ -316,18 +318,18 @@ def test_reservations_route_reports_stage(monkeypatch):
         from google.genai.types import Content, Part
         yield SimpleNamespace(partial=False, actions=None, is_final_response=lambda: True,
                               content=Content(role="model", parts=[Part(text=ASK_FEEDBACK)]))
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", run_async)
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", run_async)
 
     async def no_topic(*_):
         return {"topic": None, "outcome": None}
-    monkeypatch.setattr(main, "_classify_whatsapp_message", no_topic)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", no_topic)
     data = TestClient(main.app).post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "5266200099999", "message": "a qué hora abren"}).json()
     assert data["conversationStage"] == "feedback_asked" and data["feedback"] is None
 
 
 def test_closing_options_only_under_closing_questions():
-    from main import _fix_closing_options
+    from modules.whatsapp_rules import _fix_closing_options
     assert _fix_closing_options(ASK_FEEDBACK) == ASK_FEEDBACK
     assert _fix_closing_options(ASK_MORE) == ASK_MORE
     # added when missing
@@ -342,7 +344,7 @@ def test_closing_options_only_under_closing_questions():
 
 
 def test_closing_questions_put_back_word_for_word():
-    from main import _fix_closing_options
+    from modules.whatsapp_rules import _fix_closing_options
     assert _fix_closing_options("¿Hay algo más en lo que te pueda ayudar, Gilberto?") == ASK_MORE
     assert _fix_closing_options("Listo.\n¿Hay algo más en lo que te pueda ayudar mientras esperas?") == "Listo.\n\n" + ASK_MORE
 
@@ -389,11 +391,11 @@ def test_failed_tool_turn_is_error_without_closing_question(monkeypatch):
         yield SimpleNamespace(partial=False, actions=None, is_final_response=lambda: True,
                               content=Content(role="model", parts=[Part(text=(
                                   "No pude consultar los servicios en este momento.\n\n" + ASK_FEEDBACK))]))
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", run_async)
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", run_async)
 
     async def no_topic(*_):
         return {"topic": None, "outcome": None}
-    monkeypatch.setattr(main, "_classify_whatsapp_message", no_topic)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", no_topic)
     data = TestClient(main.app).post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "5266200099998", "message": "cita"}).json()
     assert data["conversationStage"] == "error"
@@ -402,7 +404,7 @@ def test_failed_tool_turn_is_error_without_closing_question(monkeypatch):
 
 
 def test_closing_question_moves_to_the_end():
-    from main import _fix_closing_options
+    from modules.whatsapp_rules import _fix_closing_options
     mid = "Entendido. ¿Hay algo más en lo que te pueda ayudar?\n1. Sí\n2. No Si gustas, te paso con alguien."
     assert _fix_closing_options(mid) == "Entendido. Si gustas, te paso con alguien.\n\n" + ASK_MORE
 
@@ -439,7 +441,7 @@ def test_tools_use_the_routes_company_and_branch_never_the_models():
 # "¿Hay algo más…?" and repeating a promotion after the customer said bye) ──
 
 def test_goodbyes_from_the_review_are_recognized():
-    from main import _is_farewell
+    from modules.whatsapp_rules import _is_farewell
     for message in ("Gracias a usted Dios la bendiga siempre nos vemos bay", "Ok como o claro gracias",
                     "No muy amable. Buenas noches", "Es todo mañana. Nos vemos gracias", "gracias 🙏",
                     "Muchas gracias!!"):
@@ -447,14 +449,14 @@ def test_goodbyes_from_the_review_are_recognized():
 
 
 def test_questions_and_requests_are_not_goodbyes():
-    from main import _is_farewell
+    from modules.whatsapp_rules import _is_farewell
     for message in ("gracias, ¿y el sábado abren?", "gracias, quiero reservar mañana", "ok", "1", "2",
                     "no", "buenas, a qué hora abren", "hola", ""):
         assert not _is_farewell(message), message
 
 
 def test_only_bare_acknowledgments_are_silenced():
-    from main import _is_ack
+    from modules.whatsapp_rules import _is_ack
     for message in ("ok", "Ok 👍", "gracias", "igualmente", "va"):
         assert _is_ack(message), message
     for message in ("ok, quiero otra cita", "buenas noches", "Es todo mañana. Nos vemos gracias", "¿ok?"):
@@ -462,7 +464,7 @@ def test_only_bare_acknowledgments_are_silenced():
 
 
 def test_closing_respects_the_closing_questions():
-    from main import _closes_chat
+    from modules.whatsapp_rules import _closes_chat
     assert _closes_chat(ASK_MORE, "No muy amable. Buenas noches")
     assert _closes_chat(ASK_FEEDBACK, "gracias")
     assert not _closes_chat(ASK_FEEDBACK, "no gracias")     # it didn't work
@@ -472,14 +474,14 @@ def test_closing_respects_the_closing_questions():
 
 
 def test_goodbye_closes_the_stage():
-    from main import _conversation_stage
+    from modules.whatsapp_rules import _conversation_stage
     assert _conversation_stage(ASK_MORE, "Es todo mañana. Nos vemos gracias", "¡Hasta mañana! 😊", None)[0] == "closed"
     assert _conversation_stage("", "Dios la bendiga", "¡Igualmente! 😊", None)[0] == "closed"
     assert _conversation_stage(ASK_FEEDBACK, "no gracias", "¿Qué faltó?", None)[0] == "open"
 
 
 def test_customer_name_is_used_only_when_it_reads_as_a_name():
-    from main import _clean_customer_name
+    from modules.whatsapp_rules import _clean_customer_name
     assert _clean_customer_name("salvadoorvalenzuela") is None
     assert _clean_customer_name("user_123") is None
     assert _clean_customer_name("🌸✨") is None
@@ -507,13 +509,13 @@ def _route_with_reply(monkeypatch, replies, **overrides):
     async def fake_topic(message, previous_reply):
         return {"topic": None, "outcome": None}
 
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", fake_run_async)
-    monkeypatch.setattr(main, "_classify_whatsapp_message", fake_topic)
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", fake_run_async)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", fake_topic)
 
     def send(message, **more):
-        req = main.WhatsAppReservationsRequest(
+        req = whatsapp_schemas.WhatsAppReservationsRequest(
             **{"companyId": 1, "phone": "+520000007007", "message": message, **overrides, **more})
-        return asyncio.run(main.support_whatsapp_reservations(req))
+        return asyncio.run(whatsapp_conversation.support_whatsapp_reservations(req))
     return main, seen, send
 
 
@@ -529,7 +531,7 @@ def test_goodbye_drops_closing_questions_and_ok_after_it_is_silent(monkeypatch):
     assert len(seen["messages"]) == 1             # the model wasn't even called
     resp = send("ok, ¿a qué hora abren mañana?")  # a new question reopens the chat
     assert resp.reply == "¡Claro! Abrimos a las 10." and resp.conversationStage == "open"
-    main._CLOSED_WHATSAPP_CHATS.clear()
+    whatsapp_conversation._CLOSED_WHATSAPP_CHATS.clear()
 
 
 def test_route_cleans_the_customer_name(monkeypatch):
@@ -539,7 +541,7 @@ def test_route_cleans_the_customer_name(monkeypatch):
 
 
 def test_goodbye_drops_a_promotion_sentence():
-    from main import _goodbye_only
+    from modules.whatsapp_rules import _goodbye_only
     reply = ('¡Buenas noches! Que descanse. Le recordamos que tenemos la "Promoción 2x1" con el código *2X1* '
              'por si nos visita pronto.')
     assert _goodbye_only(reply) == "¡Buenas noches! Que descanse."
@@ -550,13 +552,13 @@ def test_goodbye_drops_a_promotion_sentence():
 # ── Ana's chat (2026-11-07): typos, hearts, reactions ──
 
 def test_typos_and_stretched_thanks_are_goodbyes():
-    from main import _is_farewell
+    from modules.whatsapp_rules import _is_farewell
     for message in ("Grciaa", "Ok graciaas", "Si graciaa", "A ok muchas gracias esta bien", "Asi esta bien"):
         assert _is_farewell(message), message
 
 
 def test_hearts_and_reactions_are_acknowledgments():
-    from main import _is_ack, _is_reaction
+    from modules.whatsapp_rules import _is_ack, _is_reaction
     for message in ("❤️", "😊🙏", "[reaction]"):
         assert _is_reaction(message) and _is_ack(message), message
     assert not _is_reaction("¿?")
@@ -573,7 +575,7 @@ def test_a_reaction_is_never_answered_even_mid_chat(monkeypatch):
 
 
 def test_dangling_lead_in_is_dropped():
-    from main import _drop_dangling, _fix_closing_options, _goodbye_only
+    from modules.whatsapp_rules import _drop_dangling, _fix_closing_options, _goodbye_only
     assert _drop_dangling("De nada, Ana. Mientras esperas,") == "De nada, Ana."
     assert _drop_dangling("Hola, Ana.") == "Hola, Ana."
     fixed = _fix_closing_options("Ya le pedí al equipo.\n\nMientras esperas,\n\n¿Hay algo más en lo que te pueda ayudar?\n1. Sí\n2. No")
@@ -599,16 +601,16 @@ def test_handoff_reply_asks_nothing_more_and_later_promotions_are_dropped(monkey
                 content=Content(role="model", parts=[Part(text=reply_handoff)]))
         return gen()
 
-    real = main._whatsapp_reservations_runner.run_async
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", run_with_handoff)
+    real = agent_runtime._whatsapp_reservations_runner.run_async
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", run_with_handoff)
     resp = send("avísame cuando salga la cobija")
     assert resp.conversationStage == "handoff" and "¿Hay algo más" not in resp.reply
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", real)
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", real)
     resp = send("No")
     assert "2x1" not in resp.reply.lower() and "promoción" not in resp.reply.lower()
     resp = send("¿y qué promociones tienen?")
     assert "2X1" in resp.reply                      # asked: allowed
-    main._CLOSED_WHATSAPP_CHATS.clear(); main._HANDOFF_WHATSAPP_CHATS.clear()
+    whatsapp_conversation._CLOSED_WHATSAPP_CHATS.clear(); whatsapp_conversation._HANDOFF_WHATSAPP_CHATS.clear()
 
 
 def test_a_promised_person_becomes_a_real_handoff(monkeypatch):
@@ -624,11 +626,11 @@ def test_a_promised_person_becomes_a_real_handoff(monkeypatch):
     assert "algo más" not in resp.reply and not resp.reply.rstrip().endswith(",")
     resp = send("Aqui estoy en lavanderia esta cerrado")        # already handed off: no second push
     assert resp.pendingAction is None and resp.reply == "El equipo ya está al tanto."
-    main._CLOSED_WHATSAPP_CHATS.clear(); main._HANDOFF_WHATSAPP_CHATS.clear()
+    whatsapp_conversation._CLOSED_WHATSAPP_CHATS.clear(); whatsapp_conversation._HANDOFF_WHATSAPP_CHATS.clear()
 
 
 def test_an_offer_of_a_person_is_not_a_promise():
-    from main import _promises_a_person
+    from modules.whatsapp_rules import _promises_a_person
     assert not _promises_a_person("Si gustas, ¿quieres que te pase con alguien del equipo?")
     assert not _promises_a_person("Abrimos a las 10.")
     assert _promises_a_person("Ya le pedí al equipo que te avise por aquí.")
@@ -649,7 +651,7 @@ def test_promotions_keep_the_first_purchase_condition(monkeypatch):
 
 
 def test_goodbye_drops_only_new_customer_promotions():
-    from main import _without_new_customer_promo
+    from modules.whatsapp_rules import _without_new_customer_promo
     reply = "¡Hasta pronto, Ana! Recuerda que tenemos una promoción 2x1 en todos los servicios, solo para tu primera compra. ¡Te esperamos!"
     assert _without_new_customer_promo(reply) == "¡Hasta pronto, Ana! ¡Te esperamos!"
     other = "¡Hasta pronto! Recuerda la promoción VERANO con el código *VERANO*."
@@ -657,7 +659,7 @@ def test_goodbye_drops_only_new_customer_promotions():
 
 
 def test_message_outcome_explicit_and_escalated_are_decided_in_code():
-    from main import _message_outcome
+    from modules.whatsapp_rules import _message_outcome
     assert _message_outcome(ASK_FEEDBACK, "1", None, None) == "explicit_positive"
     assert _message_outcome(ASK_FEEDBACK, "no", None, "implicit_positive") == "explicit_negative"
     assert _message_outcome("", "quiero hablar con alguien", "REQUEST_HUMAN", None) == "escalated"
@@ -671,12 +673,12 @@ def test_message_outcome_explicit_and_escalated_are_decided_in_code():
 
 
 def test_new_question_after_more_question_is_not_closed():
-    from main import _conversation_stage
+    from modules.whatsapp_rules import _conversation_stage
     assert _conversation_stage(ASK_MORE, "y mañana?", "Mañana cerramos a las 10 PM.", None) == ("open", None)
 
 
 def test_goodbye_cuts_at_the_promotion():
-    from main import _goodbye_only
+    from modules.whatsapp_rules import _goodbye_only
     assert _goodbye_only("¡De nada, Joselin! Que tengas una excelente tarde.\n\nRecuerda nuestra promoción 2x1."
                          "\n\n ¡No dudes en preguntar por ellas!") == "¡De nada, Joselin! Que tengas una excelente tarde."
 
@@ -694,11 +696,11 @@ def test_yes_to_feedback_keeps_the_more_question_even_if_classified_positive(mon
 
     async def positive(message, previous_reply):
         return {"topic": "confirmacion", "outcome": "implicit_positive"}
-    monkeypatch.setattr(main, "_classify_whatsapp_message", positive)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", positive)
     send("dónde están")
     # the fake model doesn't write output_key; real ADK stores the reply there
     uid = "wa-reservations-1-0-+520000007007"
-    stored = main._session_service.sessions["loan_agents_whatsapp_reservations"][uid][uid]
+    stored = agent_runtime._session_service.sessions["loan_agents_whatsapp_reservations"][uid][uid]
     stored.state["whatsapp_reservations_reply"] = "Estamos en Blvd. Kino 123.\n\n" + ASK_FEEDBACK.split("\n\n")[1]
     resp = send("1")
     assert resp.reply == ASK_MORE and resp.outcome == "explicit_positive"
@@ -751,7 +753,7 @@ def test_campaign_treats_ad_leads_and_default_meta_greeting_as_campaign():
 
 
 def test_reservations_request_accepts_ad_referral():
-    from main import WhatsAppReservationsRequest
+    from schemas.whatsapp import WhatsAppReservationsRequest
     req = WhatsAppReservationsRequest(companyId=1, phone="+5216621234567", message="hola",
                                       adReferral={"headline": "Lockers GMO", "body": None, "sourceType": "ad"})
     assert req.adReferral["headline"] == "Lockers GMO"
@@ -785,7 +787,7 @@ def test_campaign_agent_is_its_own_tree_with_its_own_registration():
 
 
 def test_route_sends_clients_to_company_and_campaign_leads_to_campaign():
-    from main import _whatsapp_route as route
+    from modules.whatsapp_rules import _whatsapp_route as route
     ad = {"headline": "Lockers GMO"}
     # Clients of the company: always the company agent, even from an ad.
     for status in ("found", "ambiguous"):
@@ -823,9 +825,9 @@ def test_route_runs_the_chosen_agent_and_reports_it(monkeypatch):
     async def classify(message, previous_reply):
         return {"topic": None, "outcome": None}
 
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", fake("company"))
-    monkeypatch.setattr(main._whatsapp_campaign_runner, "run_async", fake("campaign"))
-    monkeypatch.setattr(main, "_classify_whatsapp_message", classify)
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", fake("company"))
+    monkeypatch.setattr(agent_runtime._whatsapp_campaign_runner, "run_async", fake("campaign"))
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", classify)
     c = TestClient(main.app)
     body = {"companyId": 1, "phone": "+5216620000001", "message": "Quiero un locker GMO en mi zona"}
     r = c.post("/support/whatsapp-reservations", json={**body, "client": {"status": "not_found"}}).json()
@@ -844,7 +846,7 @@ def test_team_messages_reach_both_agents_context():
     from agents.whatsapp_reservations.prompt import INSTRUCTION as COMPANY
     assert '"staffMessages"' in COMPANY and '"staffMessages"' in CAMPAIGN
     assert "never the\n    phone" in CAMPAIGN
-    req = main.WhatsAppReservationsRequest(companyId=1, phone="+5216621140790", message="Enrique Vizcaino",
+    req = whatsapp_schemas.WhatsAppReservationsRequest(companyId=1, phone="+5216621140790", message="Enrique Vizcaino",
                                            staffMessages=[{"text": "¿Su nombre?", "atUtc": "2026-11-12T18:51:49"}])
     assert req.staffMessages[0]["text"] == "¿Su nombre?"
 
@@ -860,10 +862,10 @@ def test_campaign_shares_the_campaign_site_not_on_first_greeting():
 def test_closing_thanks_in_an_ended_chat_needs_no_answer():
     """2026-11-13, Rosa: four thanks after the campaign ended, each one answered."""
     import main
-    assert main._is_closing_thanks("Gracias y felicidades por pensar que será pronto y comodo")
-    assert main._is_closing_thanks("Graciaas")
-    assert not main._is_closing_thanks("gracias, ¿y cuánto costará?")
-    assert not main._is_closing_thanks("Si perfecto espero con gusto")
+    assert whatsapp_rules._is_closing_thanks("Gracias y felicidades por pensar que será pronto y comodo")
+    assert whatsapp_rules._is_closing_thanks("Graciaas")
+    assert not whatsapp_rules._is_closing_thanks("gracias, ¿y cuánto costará?")
+    assert not whatsapp_rules._is_closing_thanks("Si perfecto espero con gusto")
 
 
 def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
@@ -880,10 +882,10 @@ def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
     async def classify(message, previous_reply):
         return {"topic": None, "outcome": None}
 
-    monkeypatch.setattr(main, "_classify_whatsapp_message", classify)
+    monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", classify)
     c = TestClient(main.app)
     # Campaign: a thanks answered without a question closes it; the next thanks gets nothing.
-    monkeypatch.setattr(main._whatsapp_campaign_runner, "run_async", fake("¡Gracias a ti! Te avisamos pronto."))
+    monkeypatch.setattr(agent_runtime._whatsapp_campaign_runner, "run_async", fake("¡Gracias a ti! Te avisamos pronto."))
     body = {"companyId": 1, "phone": "+5216620007195", "client": {"status": "not_found"}}
     c.post("/support/whatsapp-reservations", json={**body, "message": "Quiero el autoservicio 24 h"})
     r = c.post("/support/whatsapp-reservations", json={**body, "message": "Gracias, que sea pronto el autoservicio"}).json()
@@ -892,7 +894,7 @@ def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
                json={**body, "message": "Gracias y felicidades por pensar que será pronto"}).json()
     assert r["reply"] == "" and r["conversationStage"] == "closed"
     # Company: "Ok" to a receipt → one line, closed.
-    monkeypatch.setattr(main._whatsapp_reservations_runner, "run_async", fake("¡Gracias, Jesús! Que tengas buen día."))
+    monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", fake("¡Gracias, Jesús! Que tengas buen día."))
     r = c.post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "+5216620001401", "message": "Ok", "client": {"status": "found", "firstName": "Jesús"},
         "staffMessages": [{"text": "Gracias por su compra. Total: $250.00 MXN", "atUtc": "2026-11-14T22:36:00",
