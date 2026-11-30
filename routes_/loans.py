@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from google.genai.types import Content, Part
 
 from modules.agent_runtime import (
-    _one_turn_session, _session_service, _strip_json_fences, _analysis_runner, _contract_runner, _negotiate_runner, _support_runner,
+    _json_output, _run_agent_once, _analysis_runner, _contract_runner, _negotiate_runner, _support_runner,
 )
 from schemas.loans import (
     AnalyzeProposalRequest, AnalyzeProposalResponse, ContractRequest, ContractResponse, NegotiateRequest,
@@ -45,25 +45,15 @@ async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
     )
 
     if is_support:
-        async with _one_turn_session(
-            app_name="loan_agents_support",
-            user_id=user_id,
-            session_id=str(uuid.uuid4()),
-            state={"support_reply": ""},
-        ) as session:
-            async for event in _support_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-                if event.is_final_response() and event.content:
-                    pass  # final text is read from session state via output_key below
-            updated = await _session_service.get_session(app_name="loan_agents_support", user_id=user_id, session_id=session.id)
-        reply = updated.state.get("support_reply", "").strip()
+        state = await _run_agent_once(_support_runner, app_name="loan_agents_support", user_id=user_id,
+                                      message=message, state={"support_reply": ""})
+        reply = state.get("support_reply", "").strip()
         if not reply:
             reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
         return NegotiateResponse(reply=reply)
 
-    async with _one_turn_session(
-        app_name="loan_agents",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
+    state = await _run_agent_once(
+        _negotiate_runner, app_name="loan_agents", user_id=user_id, message=message,
         # Seeded so a downstream agent never KeyErrors reading a step an
         # earlier agent failed to write.
         state={
@@ -73,14 +63,8 @@ async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
             "lender_position": "{}",
             "negotiation_reply": "",
         },
-    ) as session:
-
-        async for event in _negotiate_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key below
-
-        updated = await _session_service.get_session(app_name="loan_agents", user_id=user_id, session_id=session.id)
-    reply = updated.state.get("negotiation_reply", "").strip()
+    )
+    reply = state.get("negotiation_reply", "").strip()
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
     return NegotiateResponse(reply=reply)
@@ -101,37 +85,19 @@ async def analyze_proposal(req: AnalyzeProposalRequest) -> AnalyzeProposalRespon
     loan_history = get_client_loans(req.borrowerId, req.companyId)
 
     user_id = f"analysis-{req.borrowerId}-{uuid.uuid4()}"
-    async with _one_turn_session(
-        app_name="loan_agents_analysis",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"risk_assessment": "{}", "recommendation": "{}"},
-    ) as session:
+    context = {
+        "borrowerId": req.borrowerId,
+        "companyId": req.companyId,
+        "requestedAmount": req.requestedAmount,
+        "requestedRate": req.requestedRate,
+        "requestedTermMonths": req.requestedTermMonths,
+    }
+    message = Content(role="user", parts=[Part(text=json.dumps(context))])
+    state = await _run_agent_once(_analysis_runner, app_name="loan_agents_analysis", user_id=user_id, message=message,
+                                  state={"risk_assessment": "{}", "recommendation": "{}"})
 
-        context = {
-            "borrowerId": req.borrowerId,
-            "companyId": req.companyId,
-            "requestedAmount": req.requestedAmount,
-            "requestedRate": req.requestedRate,
-            "requestedTermMonths": req.requestedTermMonths,
-        }
-        message = Content(role="user", parts=[Part(text=json.dumps(context))])
-
-        async for event in _analysis_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key below
-
-        updated = await _session_service.get_session(app_name="loan_agents_analysis", user_id=user_id, session_id=session.id)
-
-    def _parse(key: str) -> dict:
-        raw = updated.state.get(key, "{}")
-        try:
-            return json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-        except json.JSONDecodeError:
-            return {}
-
-    risk = _parse("risk_assessment")
-    rec = _parse("recommendation")
+    _, risk = _json_output(state, "risk_assessment")
+    _, rec = _json_output(state, "recommendation")
     risk, rec = _traffic_light(credit_score, available, float(req.requestedAmount or 0), req.requestedRate, risk, rec)
 
     return AnalyzeProposalResponse(
@@ -158,32 +124,17 @@ async def contract(req: ContractRequest) -> ContractResponse:
     """Runs the Contract Agent once a conversation has reached 'accepted'
     status — a one-time terminal action, not something that runs per message."""
     user_id = f"contract-{req.conversationId}"
-    async with _one_turn_session(
-        app_name="loan_agents_contract",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"contract_result": "{}"},
-    ) as session:
-
-        context = {
-            "conversationId": req.conversationId,
-            "loanId": req.loanId,
-            "companyId": req.companyId,
-            "borrowerClientId": req.borrowerClientId,
-            "lenderClientId": req.lenderClientId,
-        }
-        message = Content(role="user", parts=[Part(text=json.dumps(context))])
-
-        async for event in _contract_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass
-
-        updated = await _session_service.get_session(app_name="loan_agents_contract", user_id=user_id, session_id=session.id)
-    raw = updated.state.get("contract_result", "{}")
-    try:
-        result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-    except json.JSONDecodeError:
-        result = {}
+    context = {
+        "conversationId": req.conversationId,
+        "loanId": req.loanId,
+        "companyId": req.companyId,
+        "borrowerClientId": req.borrowerClientId,
+        "lenderClientId": req.lenderClientId,
+    }
+    message = Content(role="user", parts=[Part(text=json.dumps(context))])
+    state = await _run_agent_once(_contract_runner, app_name="loan_agents_contract", user_id=user_id, message=message,
+                                  state={"contract_result": "{}"})
+    _, result = _json_output(state, "contract_result")
 
     return ContractResponse(
         status=result.get("status", "error"),

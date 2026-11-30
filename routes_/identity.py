@@ -10,7 +10,9 @@ from agents.id_document.clave_elector import clean_clave_elector
 from agents.id_document.curp import clean_curp
 from agents.id_document.ine_ids import clean_ine_ids, clean_vigencia
 from modules.media import _resolve_image
-from modules.agent_runtime import _one_turn_session, _session_service, _strip_json_fences, _face_validation_runner, _id_extraction_runner
+from modules.agent_runtime import (
+    _json_output, _run_agent_once, _face_validation_runner, _id_extraction_runner,
+)
 from schemas.identity import (
     ExtractIdFields, ExtractIdRequest, ExtractIdResponse, FaceAsset, FaceValidationCheck, ValidateFaceRequest,
     ValidateFaceResponse,
@@ -33,33 +35,17 @@ async def extract_id_fields(req: ExtractIdRequest) -> ExtractIdResponse:
     back_bytes = await _resolve_image(req.imageBackUrl, req.imageBackBase64)
 
     user_id = f"idextract-{uuid.uuid4()}"
-    async with _one_turn_session(
-        app_name="loan_agents_id",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"id_extraction_result": "{}"},
-    ) as session:
-
-        parts = [
-            Part(text="FRONT image of the INE is attached below."),
-            Part.from_bytes(data=front_bytes, mime_type="image/jpeg"),
-        ]
-        if back_bytes:
-            parts.append(Part(text="BACK image of the INE is attached below."))
-            parts.append(Part.from_bytes(data=back_bytes, mime_type="image/jpeg"))
-
-        message = Content(role="user", parts=parts)
-
-        async for event in _id_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key below
-
-        updated = await _session_service.get_session(app_name="loan_agents_id", user_id=user_id, session_id=session.id)
-    raw = updated.state.get("id_extraction_result", "{}")
-    try:
-        result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-    except json.JSONDecodeError:
-        result = {}
+    parts = [
+        Part(text="FRONT image of the INE is attached below."),
+        Part.from_bytes(data=front_bytes, mime_type="image/jpeg"),
+    ]
+    if back_bytes:
+        parts.append(Part(text="BACK image of the INE is attached below."))
+        parts.append(Part.from_bytes(data=back_bytes, mime_type="image/jpeg"))
+    message = Content(role="user", parts=parts)
+    state = await _run_agent_once(_id_extraction_runner, app_name="loan_agents_id", user_id=user_id, message=message,
+                                  state={"id_extraction_result": "{}"})
+    raw, result = _json_output(state, "id_extraction_result")
 
     # CIC/OCR feed an INE authenticity check: a wrong digit count is blanked
     # (and flagged) instead of passed on — agents/id_document/ine_ids.py.
@@ -144,29 +130,11 @@ async def validate_face(req: ValidateFaceRequest) -> ValidateFaceResponse:
     print(f"[validate-face] START assetsEvaluated={evaluated}")
 
     user_id = f"facevalidation-{uuid.uuid4()}"
-    async with _one_turn_session(
-        app_name="loan_agents_face",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"face_validation_result": "{}"},
-    ) as session:
-
-        message = Content(role="user", parts=parts)
-        async for event in _face_validation_runner.run_async(
-            user_id=user_id, session_id=session.id, new_message=message
-        ):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key
-
-        updated = await _session_service.get_session(
-            app_name="loan_agents_face", user_id=user_id, session_id=session.id
-        )
+    message = Content(role="user", parts=parts)
+    state = await _run_agent_once(_face_validation_runner, app_name="loan_agents_face", user_id=user_id, message=message,
+                                  state={"face_validation_result": "{}"})
     elapsed_ms = int((time.monotonic() - started_at) * 1000)
-    raw = updated.state.get("face_validation_result", "{}")
-    try:
-        result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-    except json.JSONDecodeError:
-        result = {}
+    raw, result = _json_output(state, "face_validation_result")
 
     # Fail closed. An unparseable or empty model response must not read as a
     # passed identity check.

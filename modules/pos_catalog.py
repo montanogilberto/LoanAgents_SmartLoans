@@ -10,8 +10,8 @@ from agents.ticket_extraction.matching import match_product
 from agents.ticket_extraction.proposal import build_proposal, evaluate
 from agents.ticket_extraction.reconcile import normalize_line_items, payment_label, reconcile
 from modules.agent_runtime import (
-    _one_turn_session, _session_service, _strip_json_fences, _product_extraction_runner, _product_web_lookup_runner,
-    _ticket_extraction_runner,
+    _json_output, _one_turn_session, _run_agent_once, _strip_json_fences, _product_extraction_runner,
+    _product_web_lookup_runner, _ticket_extraction_runner,
 )
 from modules.media import _sniff_image_mime
 from schemas.common import RecordMatch
@@ -86,26 +86,13 @@ async def _extract_ticket_raw(ticket_bytes: bytes) -> tuple[object, dict]:
     ({} when unusable). Split out so ticket_eval/ can record the model's own
     output before any of our post-processing touches it."""
     user_id = f"ticket-{uuid.uuid4()}"
-    async with _one_turn_session(
-        app_name="loan_agents_ticket",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"ticket_extraction_result": "{}"},
-    ) as session:
-        message = Content(role="user", parts=[
-            Part(text="Expense ticket photo is attached below."),
-            Part.from_bytes(data=ticket_bytes, mime_type=_sniff_image_mime(ticket_bytes)),
-        ])
-        async for event in _ticket_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key below
-
-        updated = await _session_service.get_session(app_name="loan_agents_ticket", user_id=user_id, session_id=session.id)
-    raw = updated.state.get("ticket_extraction_result", "{}")
-    try:
-        result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-    except json.JSONDecodeError:
-        result = {}
+    message = Content(role="user", parts=[
+        Part(text="Expense ticket photo is attached below."),
+        Part.from_bytes(data=ticket_bytes, mime_type=_sniff_image_mime(ticket_bytes)),
+    ])
+    state = await _run_agent_once(_ticket_extraction_runner, app_name="loan_agents_ticket", user_id=user_id, message=message,
+                                  state={"ticket_extraction_result": "{}"})
+    raw, result = _json_output(state, "ticket_extraction_result")
     if not isinstance(result, dict):
         return raw, {}
     # With output_schema, ADK leaves enum members (str subclasses) in state;
@@ -117,27 +104,14 @@ async def _extract_ticket_raw(ticket_bytes: bytes) -> tuple[object, dict]:
 async def _extract_product_label_raw(images: list[bytes]) -> dict:
     """Runs the product label agent on 1-3 photos; {} when unusable."""
     user_id = f"product-{uuid.uuid4()}"
-    async with _one_turn_session(
-        app_name="loan_agents_product",
-        user_id=user_id,
-        session_id=str(uuid.uuid4()),
-        state={"product_extraction_result": "{}"},
-    ) as session:
-        parts = [Part(text=f"{len(images)} photo(s) of the SAME product are attached below.")]
-        for n, img in enumerate(images, start=1):
-            parts.append(Part(text=f"Photo {n}:"))
-            parts.append(Part.from_bytes(data=img, mime_type=_sniff_image_mime(img)))
-        message = Content(role="user", parts=parts)
-        async for event in _product_extraction_runner.run_async(user_id=user_id, session_id=session.id, new_message=message):
-            if event.is_final_response() and event.content:
-                pass  # final text is read from session state via output_key below
-
-        updated = await _session_service.get_session(app_name="loan_agents_product", user_id=user_id, session_id=session.id)
-    raw = updated.state.get("product_extraction_result", "{}")
-    try:
-        result = json.loads(_strip_json_fences(raw)) if isinstance(raw, str) else raw
-    except json.JSONDecodeError:
-        result = {}
+    parts = [Part(text=f"{len(images)} photo(s) of the SAME product are attached below.")]
+    for n, img in enumerate(images, start=1):
+        parts.append(Part(text=f"Photo {n}:"))
+        parts.append(Part.from_bytes(data=img, mime_type=_sniff_image_mime(img)))
+    message = Content(role="user", parts=parts)
+    state = await _run_agent_once(_product_extraction_runner, app_name="loan_agents_product", user_id=user_id, message=message,
+                                  state={"product_extraction_result": "{}"})
+    raw, result = _json_output(state, "product_extraction_result")
     if not isinstance(result, dict):
         return {}
     # Enum members -> plain strings (same reason as _extract_ticket_raw).

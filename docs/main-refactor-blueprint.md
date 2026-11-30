@@ -273,7 +273,9 @@ and latency as before the move. A pure move shouldn't change it — the run prov
 
 Found while mapping. None belong in the move commits.
 
-1. **One runner helper.** 12 endpoints repeat create session → run → get session →
+1. ✅ **Done 2026-11-30**: `_run_agent_once` + `_json_output` in `modules/agent_runtime.py` replace the
+   14 run-and-parse copies (net −161 lines, not the ~250 estimated). Per-endpoint post-processing
+   (ticket/label type check and enum round-trip, face audit log) stays at the call site. Was: **One runner helper.** 12 endpoints repeat create session → run → get session →
    `state[key]` → strip fences → `json.loads`. A `run_agent_json(runner, app_name,
    output_key, message, user_prefix)` deletes ~250 lines and is what makes a new agent
    cheap. Not a pure move: the copies differ slightly (`/transfers/extract-evidence`
