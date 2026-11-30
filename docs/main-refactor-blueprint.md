@@ -1,6 +1,13 @@
 # main.py refactor — dependency map and migration blueprint
 
-Status: Phases 0–6 done (2026-11-29). Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+Status: all phases done (2026-11-30). main.py went from 2,694 lines to 127 and now only assembles the
+app. Line numbers below are `main.py` at `d4c1ab1`, before Phase 1 — use them with `git show d4c1ab1:main.py`.
+
+End check against that original: all 200 top-level names exist exactly once (plus one `logger =
+logging.getLogger("main")` per module that logs), 197 moved definitions are source-identical, every
+comment survived except the two `# ── Product …` section dividers (now the `pos_catalog` module docstrings),
+same route set, same middleware, 26 runners on one session service, OpenAPI snapshot unchanged, and
+no test or tool reaches into `main` for anything but `main.app`.
 
 Goal: a modular monolith. Same `uvicorn main:app`, same paths, contracts, runners,
 `app_name`s, session keys and in-process state. Moving code and changing code are
@@ -244,7 +251,7 @@ update test imports/patch targets, then `pytest` green + OpenAPI dump identical.
 | 4 | POS catalog ✅ | ticket/label/web-lookup + service | test_ticket_matching (incl. `list_products`/`list_suppliers` patches), test_ticket_proposal, test_ticket_eval_scoring, test_product_extraction_agent, test_product_web_lookup (`list_products` patch), `ticket_eval/run_eval.py` |
 | 5 | POS support ✅ | 5 endpoints | none |
 | 6 | WhatsApp ✅ | §3 | test_whatsapp_reservations_agent, test_whatsapp_topic_insights (all 8 `_classify_whatsapp_message` patches → `conversation`) |
-| 7 | Signup | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
+| 7 | Signup ✅ | 2 endpoints + rate limit | test_service_finder_agent, test_business_menu_agent (`_finder_calls`, `_menu_calls`) |
 
 **Route order.** From Phase 3 on, a domain whose endpoints weren't next to each other in
 main.py is registered as one router, so those endpoints move earlier in `app.routes`.
