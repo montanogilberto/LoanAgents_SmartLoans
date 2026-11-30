@@ -1,4 +1,18 @@
-"""Loan rules decided in code, not by the model."""
+"""Loans: chat negotiation/support, proposal analysis and contract (endpoints in routes_/loans.py),
+plus the rules decided in code, not by the model (traffic light)."""
+import json
+import uuid
+
+from google.genai.types import Content, Part
+
+from modules.agent_runtime import (
+    _analysis_runner, _contract_runner, _json_output, _negotiate_runner, _run_agent_once, _support_runner,
+)
+from schemas.loans import (
+    AnalyzeProposalRequest, AnalyzeProposalResponse, ContractRequest, ContractResponse, NegotiateRequest,
+    NegotiateResponse, Recommendation, RiskAssessment,
+)
+from tools.backend_api import get_available_credit, get_client_loans, get_credit_score
 
 
 NEAR_LIMIT_SHARE = 0.8   # same cutoff as the app's traffic light (smartloans requestCoverage.ts)
@@ -43,3 +57,106 @@ def _traffic_light(credit_score: dict, available: dict, amount: float, requested
     if raised:
         rec["rationale"] = "Se respeta la tasa que pidió: no tiene historial negativo en la plataforma."
     return risk, rec
+
+
+async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
+    user_id = f"conv-{req.conversationId}"
+    is_support = bool(req.topic) or req.speakerRole == "lender"
+
+    context = {
+        "conversationId": req.conversationId,
+        "borrowerId": req.borrowerId,
+        "companyId": req.companyId,
+        "speakerRole": req.speakerRole,
+        "topic": req.topic,
+    }
+    message = Content(
+        role="user",
+        parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context)}")],
+    )
+
+    if is_support:
+        state = await _run_agent_once(_support_runner, app_name="loan_agents_support", user_id=user_id,
+                                      message=message, state={"support_reply": ""})
+        reply = state.get("support_reply", "").strip()
+        if not reply:
+            reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
+        return NegotiateResponse(reply=reply)
+
+    state = await _run_agent_once(
+        _negotiate_runner, app_name="loan_agents", user_id=user_id, message=message,
+        # Seeded so a downstream agent never KeyErrors reading a step an
+        # earlier agent failed to write.
+        state={
+            "risk_assessment": "{}",
+            "recommendation": "{}",
+            "borrower_position": "{}",
+            "lender_position": "{}",
+            "negotiation_reply": "",
+        },
+    )
+    reply = state.get("negotiation_reply", "").strip()
+    if not reply:
+        reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
+    return NegotiateResponse(reply=reply)
+
+
+async def analyze_proposal(req: AnalyzeProposalRequest) -> AnalyzeProposalResponse:
+    credit_score = get_credit_score(req.borrowerId, req.companyId)
+    available = get_available_credit(req.borrowerId, req.companyId)
+    loan_history = get_client_loans(req.borrowerId, req.companyId)
+
+    user_id = f"analysis-{req.borrowerId}-{uuid.uuid4()}"
+    context = {
+        "borrowerId": req.borrowerId,
+        "companyId": req.companyId,
+        "requestedAmount": req.requestedAmount,
+        "requestedRate": req.requestedRate,
+        "requestedTermMonths": req.requestedTermMonths,
+    }
+    message = Content(role="user", parts=[Part(text=json.dumps(context))])
+    state = await _run_agent_once(_analysis_runner, app_name="loan_agents_analysis", user_id=user_id, message=message,
+                                  state={"risk_assessment": "{}", "recommendation": "{}"})
+
+    _, risk = _json_output(state, "risk_assessment")
+    _, rec = _json_output(state, "recommendation")
+    risk, rec = _traffic_light(credit_score, available, float(req.requestedAmount or 0), req.requestedRate, risk, rec)
+
+    return AnalyzeProposalResponse(
+        creditScore=credit_score,
+        loanHistory=loan_history,
+        riskAssessment=RiskAssessment(
+            score=risk.get("score"),
+            label=risk.get("label", ""),
+            riskTier=risk.get("riskTier", "Unknown"),
+            recommendedRate=risk.get("recommendedRate"),
+            reasoning=risk.get("reasoning", ""),
+        ),
+        recommendation=Recommendation(
+            suggestedAmount=rec.get("suggestedAmount"),
+            suggestedRate=rec.get("suggestedRate"),
+            suggestedTermMonths=rec.get("suggestedTermMonths"),
+            rationale=rec.get("rationale", ""),
+        ),
+    )
+
+
+async def contract(req: ContractRequest) -> ContractResponse:
+    user_id = f"contract-{req.conversationId}"
+    context = {
+        "conversationId": req.conversationId,
+        "loanId": req.loanId,
+        "companyId": req.companyId,
+        "borrowerClientId": req.borrowerClientId,
+        "lenderClientId": req.lenderClientId,
+    }
+    message = Content(role="user", parts=[Part(text=json.dumps(context))])
+    state = await _run_agent_once(_contract_runner, app_name="loan_agents_contract", user_id=user_id, message=message,
+                                  state={"contract_result": "{}"})
+    _, result = _json_output(state, "contract_result")
+
+    return ContractResponse(
+        status=result.get("status", "error"),
+        contractId=result.get("contractId"),
+        message=result.get("message", "No se pudo procesar el contrato."),
+    )

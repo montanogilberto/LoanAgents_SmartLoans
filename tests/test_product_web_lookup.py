@@ -118,7 +118,7 @@ def client(monkeypatch, reply: str, sources=SOURCES, products=None):
     from fastapi.testclient import TestClient
     import main
     from modules import agent_runtime
-    from routes_ import pos_catalog
+    from modules import pos_catalog
 
     async def fake_run(**_kwargs):
         chunks = [SimpleNamespace(web=SimpleNamespace(uri=s["url"], title=s["title"])) for s in sources]
@@ -129,7 +129,7 @@ def client(monkeypatch, reply: str, sources=SOURCES, products=None):
         )
 
     monkeypatch.setattr(agent_runtime._product_web_lookup_runner, "run_async", fake_run)
-    # Patched where the endpoint calls it (routes_/pos_catalog.py), not on main.
+    # Patched where the endpoint logic calls it (modules/pos_catalog.py), not on main or the route.
     monkeypatch.setattr(pos_catalog, "list_products", lambda _cid: products or [])
     return TestClient(main.app)
 

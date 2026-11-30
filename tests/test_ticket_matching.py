@@ -128,7 +128,7 @@ def _client(monkeypatch, suppliers=None, products=None, fail=False, ticket=None)
     from fastapi.testclient import TestClient
     import main
     from modules import agent_runtime
-    from routes_ import pos_catalog
+    from modules import pos_catalog
 
     class Ev:
         content = True
@@ -150,7 +150,7 @@ def _client(monkeypatch, suppliers=None, products=None, fail=False, ticket=None)
 
     monkeypatch.setattr(agent_runtime._ticket_extraction_runner, "run_async", fake_run)
     monkeypatch.setattr(agent_runtime._session_service, "get_session", fake_get)
-    # Patched where the endpoint calls them (routes_/pos_catalog.py), not on main.
+    # Patched where the endpoint logic calls them (modules/pos_catalog.py), not on main or the route.
     monkeypatch.setattr(pos_catalog, "list_suppliers", lookup(suppliers or SUPPLIERS))
     monkeypatch.setattr(pos_catalog, "list_products", lookup(products or PRODUCTS))
     return TestClient(main.app)
