@@ -54,7 +54,7 @@ LoanAgents_SmartLoans/
 
 ## Business Intake — GMO Ecosystem website ("Ask the Factory")
 
-**Business Intake & Ecosystem Onboarding agent** (`agents/business_intake/`, endpoint in `intake_api.py`): a business owner describes their business on www.gmoecosystem.com, and the agent answers how that business can **operate inside GMO** as a company (tenant). It's analysis only and writes nothing.
+**Business Intake & Ecosystem Onboarding agent** (`agents/business_intake/`, endpoint in `routes_/intake.py`, logic in `modules/intake.py`): a business owner describes their business on www.gmoecosystem.com, and the agent answers how that business can **operate inside GMO** as a company (tenant). It's analysis only and writes nothing.
 
 - **Decisions per capability:** REUSE / CONFIGURE / EXTEND / CREATE / INVESTIGATE / NOT APPLICABLE.
 - **Readiness per layer:** mobile / web / backend / database.

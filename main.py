@@ -19,17 +19,12 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from collections_api import router as collections_router
 from config.settings import PORT
-from intake_api import router as intake_router
 from metering import metering_middleware
-from proof_documents_api import router as proof_documents_router
-from routes_ import identity, loans, pos_catalog, pos_operations, pos_support, signup, transfers, whatsapp
-from site_commercial.routes import router as site_router
-from smart_score_api import router as smart_score_router
-from voice.aval_bridge import router as aval_voice_router
-from voice.collections_bridge import router as collections_voice_router
-from voice.twilio_bridge import router as voice_router
+from routes_ import (
+    identity, intake, loan_collections, loans, pos_catalog, pos_operations, pos_support, proof_documents, signup,
+    site, smart_score, transfers, voice, whatsapp,
+)
 
 # Without a handler only WARNING+ reached the Azure log (Python's last-resort handler), so the
 # voice calls' "[aval] call finished {...}" summary never showed (2026-11-28). INFO for our voice
@@ -74,8 +69,8 @@ origins = [
     # Custom domain
     "https://www.rpmtoolsmx.com",
 
-    # GMO Ecosystem website ("Ask the Factory", visits, leads — intake_api.py,
-    # site_commercial/) and its local dev server
+    # GMO Ecosystem website ("Ask the Factory", visits, leads — routes_/intake.py,
+    # routes_/site.py) and its local dev server
     "https://www.gmoecosystem.com",
     "https://gmoecosystem.com",
     "https://kind-coast-035f5401e.5.azurestaticapps.net",
@@ -95,20 +90,18 @@ app.add_middleware(
 
 
 # GMO Ecosystem website: Business Intake chat + visit counter, AI token allowance,
-# leads and lead follow-up (see intake_api.py and site_commercial/).
-app.include_router(intake_router)
-app.include_router(site_router)
-# Live phone calls: Twilio Media Streams <-> Gemini Live (voice/twilio_bridge.py).
-app.include_router(voice_router)
-# Loan collections: each refuses everything until its own secret is set.
-app.include_router(collections_voice_router)
-app.include_router(collections_router)
-# Calls to a proposed aval: off until AVAL_CALL_SECRET is set.
-app.include_router(aval_voice_router)
+# leads and lead follow-up (see routes_/intake.py and routes_/site.py).
+app.include_router(intake.router)
+app.include_router(site.router)
+# Live phone calls: Twilio Media Streams <-> Gemini Live — secretary, collections and aval calls
+# (routes_/voice.py; logic in voice/). Each refuses everything until its own secret is set.
+app.include_router(voice.router)
+# Loan collections over WhatsApp: off until COLLECTIONS_ENABLED and the worker key are set.
+app.include_router(loan_collections.router)
 # Comprobante de domicilio / nómina vs INE. Same rule: off until enabled.
-app.include_router(proof_documents_router)
+app.include_router(proof_documents.router)
 # smartScore (payment capacity, shadow mode). Same rule: off until enabled.
-app.include_router(smart_score_router)
+app.include_router(smart_score.router)
 # Endpoints moved out of this file (docs/main-refactor-blueprint.md), in their original order.
 app.include_router(loans.router)
 app.include_router(identity.router)

@@ -11,10 +11,11 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import intake_api  # noqa: E402
+from modules import intake as intake_api  # noqa: E402
 import main  # noqa: E402
 from agents.business_intake import cache  # noqa: E402
-from site_commercial import routes, store  # noqa: E402
+from modules import site as routes  # noqa: E402
+from site_commercial import store  # noqa: E402
 
 VISITOR = "visitor_abc12345"
 ADMIN = {"X-Admin-Key": "test-admin-key"}

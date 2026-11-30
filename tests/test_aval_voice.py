@@ -11,6 +11,7 @@ from starlette.websockets import WebSocketDisconnect
 from agents.aval_voice import agent, live_state, rules
 from retrieval.contracts import CONTRACTS
 from voice import aval_bridge as bridge
+from routes_ import voice as voice_routes
 from voice.call_token import sign_call_token
 
 TEN_AM = datetime(2026, 11, 23, 10)     # Monday
@@ -186,7 +187,7 @@ def test_other_agents_token_or_no_secret_is_refused(monkeypatch, secret):
     if secret:
         monkeypatch.setenv("AVAL_CALL_SECRET", secret)
     app = FastAPI()
-    app.include_router(bridge.router)
+    app.include_router(voice_routes.router)
     with TestClient(app).websocket_connect("/voice/aval-stream") as ws:
         ws.send_json({"event": "start", "start": {"customParameters": {
             "token": sign_call_token({**GOOD, "companyId": 1008, "clientId": 5}, "collections-secret")}}})

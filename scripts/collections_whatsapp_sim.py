@@ -18,7 +18,8 @@ os.environ["COLLECTIONS_ENABLED"] = "1"
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import collections_api as api  # noqa: E402
+from modules import loan_collections as api  # noqa: E402
+from routes_ import loan_collections as collections_routes  # noqa: E402
 from config import settings  # noqa: E402
 from loan_collections.situation import hermosillo_now, next_days  # noqa: E402
 
@@ -56,7 +57,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--runs", type=int, default=3)
 args = ap.parse_args()
 app = FastAPI()
-app.include_router(api.router)
+app.include_router(collections_routes.router)
 http = TestClient(app)
 slowest, total = 0.0, 0
 for name, (situation, messages, check) in CASES.items():

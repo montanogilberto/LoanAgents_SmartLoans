@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from retrieval.contracts import CONTRACTS
 from voice import twilio_bridge
+from routes_ import voice as voice_routes
 from voice.audio import Downsampler24kTo8k, pcm16_to_ulaw, ulaw8k_to_pcm16k
 from voice.call_token import InvalidCallToken, sign_call_token, verify_call_token
 
@@ -289,7 +290,7 @@ def test_stream_route_refuses_bad_token(monkeypatch):
     monkeypatch.setenv("VOICE_CALL_SECRET", SECRET)
     monkeypatch.delenv("TWILIO_AUTH_TOKEN", raising=False)   # signature off: this test is about the call token
     app = FastAPI()
-    app.include_router(twilio_bridge.router)
+    app.include_router(voice_routes.router)
     with TestClient(app).websocket_connect("/voice/twilio-stream") as ws:
         ws.send_text(json.dumps({"event": "connected"}))
         ws.send_text(json.dumps({"event": "start", "start": {
@@ -492,7 +493,7 @@ def _route_client(monkeypatch):
     monkeypatch.setenv("VOICE_CALL_SECRET", SECRET)
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
     app = FastAPI()
-    app.include_router(twilio_bridge.router)
+    app.include_router(voice_routes.router)
     return TestClient(app)
 
 

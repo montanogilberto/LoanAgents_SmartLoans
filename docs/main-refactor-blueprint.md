@@ -229,8 +229,14 @@ Conventions applied:
 - **Adding an agent** = agent package + one runner line in `modules/agent_runtime.py` + an
   endpoint in the domain's `routes_/` file (+ `include_router` in `main.py` only for a new
   domain). No auto-discovery registry: it would hide which runner/app_name an endpoint uses.
-- The older top-level routers (`intake_api.py`, `collections_api.py`, `smart_score_api.py`,
-  `proof_documents_api.py`) could move into `routes_/` too. That's outside this refactor.
+- ✅ 2026-11-30, finishing the layout: every `routes_/` endpoint is now a thin wrapper
+  (decorator, docstring = OpenAPI description, `return await <module>.<fn>(req)`) over `modules/`;
+  the older routers moved too — `intake_api.py`, `collections_api.py`, `proof_documents_api.py`,
+  `smart_score_api.py` and `site_commercial/routes.py` → `routes_/` + `modules/` + `schemas/`
+  (`intake`, `loan_collections`, `proof_documents`, `smart_score`, `site`), and the three voice
+  websockets → `routes_/voice.py` with the call logic still in `voice/`. Loggers keep their old
+  names. Still separate on purpose: loan_collections, proof_documents and smart_score keep their
+  own InMemorySessionService and runners (unifying them is its own change).
 - Azure's startup command is set in the portal (the workflow just zips `./*`, so the new
   folders ship). Confirm it is `uvicorn main:app` / gunicorn `main:app`.
 

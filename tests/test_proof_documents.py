@@ -6,7 +6,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import proof_documents_api as api
+from modules import proof_documents as api
+from routes_ import proof_documents as proof_documents_routes
 from agents.id_document.curp import check_digit
 from proof_documents.matching import match_address, match_name
 from proof_documents.review import monthly_net, review_address, review_guarantor, review_payroll
@@ -141,7 +142,7 @@ def client(monkeypatch):
     monkeypatch.setenv("PROOF_DOCUMENTS_ENABLED", "1")
     monkeypatch.setattr(api.settings, "WORKER_KEY", "test-key")
     app = FastAPI()
-    app.include_router(api.router)
+    app.include_router(proof_documents_routes.router)
     return TestClient(app)
 
 
