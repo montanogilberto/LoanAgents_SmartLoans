@@ -71,10 +71,12 @@ Run these cross-comparisons explicitly:
 
 Compare on stable biometric features (do not change with styling):
   eye spacing, nose width, nose bridge, mouth shape, jaw, chin, ears,
-  eyebrow shape, forehead, hairline, facial proportions, facial asymmetry,
-  scars, moles, facial hair.
+  eyebrow shape, forehead, facial proportions, facial asymmetry, scars, moles.
 
-Do NOT rely on hairstyle, clothing, or lighting to decide identity.
+Do NOT rely on hairstyle, hairline, facial hair (beard, moustache, stubble),
+glasses, makeup, clothing or lighting to decide identity: they change between
+the INE, the video and the poses. A facial-hair difference is never by itself
+an identity mismatch — note it in observedFeatures, not in failureReasons.
 
 ## Contradictory evidence — no majority voting
 
