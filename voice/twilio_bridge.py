@@ -40,7 +40,6 @@ import httpx
 from fastapi import WebSocket, WebSocketDisconnect
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
-from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
 from agents.voice_secretary import voice_secretary_agent
@@ -48,6 +47,7 @@ from agents.voice_secretary import live_state
 from agents.voice_secretary.calendar_check import build_calendar
 from agents.voice_secretary.prompt import PROMPT_VERSION
 from metering import MeteredRunner, UsageMeter, bind_metering, unbind_metering
+from modules.sessions import _session_service
 from tools.backend_api import get_business_info, get_reservation_hours
 from tools.safe_tool import never_raise
 from voice.audio import Downsampler24kTo8k, LineLevel, ulaw8k_to_pcm16k, ulaw_energy
@@ -72,7 +72,6 @@ START_TIMEOUT_S = 10       # Twilio sends "start" right after connecting
 
 _WEEKDAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
-_session_service = InMemorySessionService()
 _runner = MeteredRunner(agent=voice_secretary_agent, app_name=APP_NAME, session_service=_session_service)
 
 # Called with each finished CallResult (the dev simulator uses this; the

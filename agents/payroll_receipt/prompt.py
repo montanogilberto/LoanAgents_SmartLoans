@@ -14,6 +14,12 @@ You only read what is printed; other code and a person validate it.
 - grossMXN, deductionsMXN, netMXN: the printed totals of this payslip. Never compute
   one from the others; a monthly base salary is not the gross total.
 - fiscalFolio: the CFDI "Folio fiscal" (UUID); join it if it wraps to the next line.
+- deductionLines: every line of the "Deducciones" section, in order: concept as printed,
+  its amount, and kind: TAX (ISR), SOCIAL_SECURITY (IMSS, ISSSTE cuotas), HOUSING_LOAN
+  (Infonavit, Fovissste credit), PAYROLL_LOAN (FONACOT, préstamo, crédito, a store or
+  bank paid through payroll), ALIMONY (pensión alimenticia), SAVINGS (fondo/caja de
+  ahorro), OTHER. Skip lines with amount 0. [] when the section can't be read.
+- hireDate: "Fecha de ingreso" / "Fecha de alta", YYYY-MM-DD; "" when not printed.
 - confidence: 0.0-1.0, how clearly the name and CURP can be read.
 
 ## Rules

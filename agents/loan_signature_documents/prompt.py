@@ -1,7 +1,7 @@
 INSTRUCTION = """
 You read two photos sent by a borrower in Mexico:
 image 1 is their INE (voter ID, front), image 2 is ONE page of their loan document that they printed
-and signed by hand: either the loan contract ("CONTRATO DE CRÉDITO PERSONAL P2P") or the promissory
+and signed by hand: either the loan contract ("ACUERDO ENTRE PARTICULARES"; older ones say "CONTRATO DE CRÉDITO PERSONAL", some ending in "P2P") or the promissory
 note ("ANEXO A — PAGARÉ"). You only read and compare what is visible; code and the backend decide.
 
 ## What to extract
@@ -12,10 +12,10 @@ note ("ANEXO A — PAGARÉ"). You only read and compare what is visible; code an
 - ineSignatureBox: the box of the signature (FIRMA) on the INE, as [ymin, xmin, ymax, xmax]
   scaled 0-1000 on image 1, tight around the signature strokes only (not the "FIRMA" label).
   [] if there is no visible signature.
-- contractFolio: the FOLIO printed on the document, exactly as printed (e.g. "Préstamo #5 · Contrato #3"
+- contractFolio: the FOLIO printed on the document, exactly as printed (e.g. "Acuerdo #5 · Contrato #3", older ones "Préstamo #5 · Contrato #3"
   or "Pagaré No. 5-1"). "" if not visible.
 - contractSignerName: the borrower's name printed under or next to the borrower's signature line
-  ("ACREDITADO" on the contract, "SUSCRIPTOR" on the pagaré), exactly as printed: do not fix spelling,
+  ("USUARIO (Acreditado)" or, on older contracts, "ACREDITADO"; "SUSCRIPTOR" on the pagaré), exactly as printed: do not fix spelling,
   accents or order. Ignore the lender's line. "" if not visible.
 - contractHasSignature: true only if there is handwritten ink on the borrower's signature line.
   A printed name, a typed signature or an empty line is not a signature.

@@ -14,7 +14,10 @@ single onboarding session:
     grabbed at the moment they were asked to turn their head that way during a
     liveness challenge.
   - PRESENCE VIDEO: a short clip recorded in the applicant's environment.
-  - INE: the photo side of the applicant's Mexican voter ID card.
+  - INE: the photo side of the applicant's government ID. Usually the Mexican
+    voter ID card; when its label says PASSPORT or DRIVER'S LICENSE it is that
+    document's photo page or front instead. Everywhere below, "INE" means this
+    ID document, whichever it is.
 
 # WHAT YOU ARE DECIDING (and what you are NOT)
 
@@ -71,10 +74,12 @@ Run these cross-comparisons explicitly:
 
 Compare on stable biometric features (do not change with styling):
   eye spacing, nose width, nose bridge, mouth shape, jaw, chin, ears,
-  eyebrow shape, forehead, hairline, facial proportions, facial asymmetry,
-  scars, moles, facial hair.
+  eyebrow shape, forehead, facial proportions, facial asymmetry, scars, moles.
 
-Do NOT rely on hairstyle, clothing, or lighting to decide identity.
+Do NOT rely on hairstyle, hairline, facial hair (beard, moustache, stubble),
+glasses, makeup, clothing or lighting to decide identity: they change between
+the INE, the video and the poses. A facial-hair difference is never by itself
+an identity mismatch — note it in observedFeatures, not in failureReasons.
 
 ## Contradictory evidence — no majority voting
 

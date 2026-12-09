@@ -19,12 +19,12 @@ import os
 import uuid
 
 from fastapi import Header, HTTPException
-from google.adk.sessions import InMemorySessionService
 from google.genai.types import Content, Part
 
 from agents.smart_score import smart_score_agent
 from config import settings
 from metering import MeteredRunner
+from modules.sessions import _drop_session, _session_service
 from schemas.smart_score import CapacityRequest, CapacityResponse
 from smart_score.rules import compute
 
@@ -38,10 +38,9 @@ APP_NAME = "loan_agents_smart_score"
 TIMEOUT_S = 20   # the backend gives agents 30 s; the rule result is returned even without the text
 
 
-_sessions = InMemorySessionService()
 
 
-_runner = MeteredRunner(agent=smart_score_agent, app_name=APP_NAME, session_service=_sessions)
+_runner = MeteredRunner(agent=smart_score_agent, app_name=APP_NAME, session_service=_session_service)
 
 
 def _authorized(x_worker_key: str = Header(default="")) -> None:
@@ -54,7 +53,7 @@ def _authorized(x_worker_key: str = Header(default="")) -> None:
 async def explain(result: dict, req: CapacityRequest) -> str:
     """Best effort: a failure or timeout leaves the explanation empty."""
     user_id = f"smart-score-{uuid.uuid4()}"
-    session = await _sessions.create_session(app_name=APP_NAME, user_id=user_id)
+    session = await _session_service.create_session(app_name=APP_NAME, user_id=user_id)
     payload = {"level": result["level"], "capacity": result["capacity"],
                "factors": [{k: f[k] for k in ("code", "result", "value", "reason")} for f in result["factors"]],
                "loanFrequency": req.loanFrequency, "requestedInstallment": req.requestedInstallment}
@@ -73,7 +72,7 @@ async def explain(result: dict, req: CapacityRequest) -> str:
         logger.warning("[smart-score] explanation failed: %s", type(e).__name__)
         text = ""
     finally:
-        await _sessions.delete_session(app_name=APP_NAME, user_id=user_id, session_id=session.id)
+        await _drop_session(app_name=APP_NAME, user_id=user_id, session_id=session.id)
     return text
 
 

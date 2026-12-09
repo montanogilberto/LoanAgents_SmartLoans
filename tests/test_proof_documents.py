@@ -177,7 +177,9 @@ def test_session_is_deleted_even_on_failure(monkeypatch, client):
             raise RuntimeError("x")
     monkeypatch.setattr(api, "_address_runner", Boom())
     assert _post(client).status_code == 502
-    assert not api._sessions.sessions.get(api.APP_NAME, {}) or not any(api._sessions.sessions[api.APP_NAME].values())
+    from modules.sessions import _session_service
+    # Deleted, and no empty per-user entry left behind either.
+    assert _session_service.sessions.get(api.APP_NAME, {}) == {}
 
 
 # ── Aval: INE + signed guarantee document ──────────────────────────────────────
@@ -225,6 +227,49 @@ def test_guarantor_route_needs_photos_and_returns_checks(client, monkeypatch):
     assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
                        json={**body, "contractBase64": pdf}).status_code == 415
     assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "bad"}, json=body).status_code == 401
+
+
+def test_guarantor_route_tells_the_agent_when_the_signature_was_drawn_on_screen(client, monkeypatch):
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+    prompts = []
+
+    async def fake(runner, data, mime, *more, text_prompt=""):
+        prompts.append(text_prompt)
+        return dict(GUARANTOR)
+    monkeypatch.setattr(api, "_read", fake)
+    body = {"ineBase64": png, "contractBase64": png, "expectedName": "Nallely López Ruiz", "contractFolio": FOLIO}
+    for mode in ("SCREEN", "PAPER"):
+        assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
+                           json={**body, "signatureMode": mode}).status_code == 200
+    assert "firma dibujada en pantalla" in prompts[0] and "documento de garantía firmado" in prompts[1]
+    assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
+                       json={**body, "signatureMode": "FAX"}).status_code == 422
+
+
+@pytest.mark.parametrize("vigencia, current", [
+    ("2021 - 2031", True), ("2015 - 2025", False), ("2016 - 2026", True),       # INE year range
+    ("31/12/2030", True), ("27/11/2026", False), ("28/11/2026", True),          # passport / license date
+    ("2030-05-01", True), ("12 DIC 2030", True), ("01 JAN 2026", False), ("", False),
+])
+def test_an_aval_id_must_be_current(vigencia, current):
+    r = review_guarantor({**GUARANTOR, "ineVigencia": vigencia}, "Nallely López Ruiz", FOLIO, date(2026, 11, 28))
+    assert r["ineInForce"] is current
+
+
+def test_guarantor_route_tells_the_agent_which_id_the_aval_sent(client, monkeypatch):
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+    prompts = []
+
+    async def fake(runner, data, mime, *more, text_prompt=""):
+        prompts.append(text_prompt)
+        return dict(GUARANTOR)
+    monkeypatch.setattr(api, "_read", fake)
+    body = {"ineBase64": png, "contractBase64": png, "expectedName": "Nallely López Ruiz", "contractFolio": FOLIO,
+            "signatureMode": "SCREEN"}
+    for kind in ("PASSPORT", "DRIVER_LICENSE", "INE"):
+        assert client.post("/proof-documents/guarantor", headers={"X-Worker-Key": "test-key"},
+                           json={**body, "documentType": kind}).status_code == 200
+    assert "PASSPORT" in prompts[0] and "DRIVER'S LICENSE" in prompts[1] and "INE" in prompts[2]
 
 
 def test_loan_signature_route_uses_its_own_agent_and_the_same_checks(client, monkeypatch):

@@ -1,4 +1,4 @@
-"""Identity / KYC: INE field extraction and face validation (endpoints in routes_/identity.py)."""
+"""Identity / KYC: ID field extraction (INE, passport, driver's license) and face validation (endpoints in routes_/identity.py)."""
 import json
 import time
 import uuid
@@ -8,6 +8,9 @@ from google.genai.types import Content, Part
 
 from agents.id_document.clave_elector import clean_clave_elector
 from agents.id_document.curp import clean_curp
+from agents.id_document.document_types import (
+    DOCUMENT_LABELS, INE, clean_document_number, has_back_side, normalize_document_type,
+)
 from agents.id_document.ine_ids import clean_ine_ids, clean_vigencia
 from modules.agent_runtime import (
     _face_validation_runner, _id_extraction_runner, _json_output, _run_agent_once,
@@ -23,21 +26,29 @@ async def extract_id_fields(req: ExtractIdRequest) -> ExtractIdResponse:
     front_bytes = await _resolve_image(req.imageFrontUrl, req.imageFrontBase64)
     if not front_bytes:
         raise HTTPException(status_code=400, detail="imageFrontUrl or imageFrontBase64 is required")
-    back_bytes = await _resolve_image(req.imageBackUrl, req.imageBackBase64)
+    doc_type = normalize_document_type(req.documentType)
+    # A passport has no back side: an image sent as one is ignored.
+    back_bytes = await _resolve_image(req.imageBackUrl, req.imageBackBase64) if has_back_side(doc_type) else None
+    label = DOCUMENT_LABELS[doc_type]
 
     user_id = f"idextract-{uuid.uuid4()}"
     parts = [
-        Part(text="FRONT image of the INE is attached below."),
+        Part(text=f"DOCUMENT TYPE: {label}."),
+        Part(text=f"FRONT image of the {label} is attached below."),
         Part.from_bytes(data=front_bytes, mime_type="image/jpeg"),
     ]
     if back_bytes:
-        parts.append(Part(text="BACK image of the INE is attached below."))
+        parts.append(Part(text=f"BACK image of the {label} is attached below."))
         parts.append(Part.from_bytes(data=back_bytes, mime_type="image/jpeg"))
     message = Content(role="user", parts=parts)
     state = await _run_agent_once(_id_extraction_runner, app_name="loan_agents_id", user_id=user_id, message=message,
                                   state={"id_extraction_result": "{}"})
     raw, result = _json_output(state, "id_extraction_result")
 
+    # CIC/OCR and clave de elector exist only on the INE; other documents
+    # never carry them, whatever the model returned.
+    if doc_type != INE:
+        result = {**result, "cic": "", "ocr": "", "claveElector": ""}
     # CIC/OCR feed an INE authenticity check: a wrong digit count is blanked
     # (and flagged) instead of passed on — agents/id_document/ine_ids.py.
     cic, ocr, dropped = clean_ine_ids(result.get("cic", ""), result.get("ocr", ""))
@@ -60,6 +71,7 @@ async def extract_id_fields(req: ExtractIdRequest) -> ExtractIdResponse:
         cic=cic,
         ocr=ocr,
         vigencia=vigencia,
+        documentNumber="" if doc_type == INE else clean_document_number(result.get("documentNumber", "")),
     )
     low_confidence = list(dict.fromkeys([*(result.get("lowConfidenceFields") or []), *dropped, *curp_flags, *clave_flags]))
     return ExtractIdResponse(fields=fields, lowConfidenceFields=low_confidence)
@@ -97,7 +109,8 @@ async def validate_face(req: ValidateFaceRequest) -> ValidateFaceResponse:
 
     ine_bytes = await _resolve_asset(req.ineFront)
     if ine_bytes:
-        parts.append(Part(text="INE portrait side (the government ID to match against)."))
+        doc_label = DOCUMENT_LABELS[normalize_document_type(req.documentType)]
+        parts.append(Part(text=f"ID DOCUMENT — {doc_label}, portrait side (the government ID to match against)."))
         parts.append(Part.from_bytes(data=ine_bytes, mime_type="image/jpeg"))
         evaluated.append("ineFront")
 

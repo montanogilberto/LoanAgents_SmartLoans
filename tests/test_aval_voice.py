@@ -282,7 +282,7 @@ def test_the_secretary_secret_is_reused_and_the_purpose_still_guards(monkeypatch
 
 def test_the_obligation_names_the_physical_guarantee_document():
     said = rules.say_obligation("Luis")
-    assert "documento de garantía en físico" in said and "no le obliga a pagar" in said
+    assert "firmar el documento de garantía en el enlace" in said and "no le obliga a pagar" in said
     assert "aparte" not in said
 
 
