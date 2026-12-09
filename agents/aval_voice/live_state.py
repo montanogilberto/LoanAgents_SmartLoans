@@ -51,9 +51,11 @@ def add_customer_text(session_id: str, text: str, at: float | None = None) -> No
         call.customer.append((at if at is not None else time.monotonic(), text))
 
 
-def customer_text_since(session_id: str, since: float) -> str:
+def customer_text_since(session_id: str, since: float, sep: str = "") -> str:
+    """The person's words since `since`. sep="" keeps word fragments together; sep=" " separates
+    pieces that came without their own space."""
     call = _CALLS.get(session_id)
-    return "".join(t for at, t in call.customer if at >= since).strip() if call else ""
+    return sep.join(t for at, t in call.customer if at >= since).strip() if call else ""
 
 
 def mark_agent_turn_end(session_id: str, at: float | None = None) -> None:

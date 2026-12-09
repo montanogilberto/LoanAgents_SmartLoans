@@ -51,9 +51,15 @@ async def _heard(session_id, since: float, ok) -> str:
         return ""
     deadline = time.monotonic() + _TRANSCRIPT_WAIT_S
     while True:
-        text = live_state.customer_text_since(session_id, since)
-        if ok(text) or time.monotonic() >= deadline:
-            return text
+        # Transcription arrives in pieces that usually carry their own spaces but sometimes are word
+        # fragments ("Na" + "yeli"): try the pieces as sent and also with a space between them.
+        joined = live_state.customer_text_since(session_id, since)
+        spaced = live_state.customer_text_since(session_id, since, sep=" ")
+        for text in (joined, spaced):
+            if ok(text):
+                return text
+        if time.monotonic() >= deadline:
+            return joined
         await asyncio.sleep(0.2)
 
 
@@ -166,7 +172,8 @@ def _evidence(question: str, answer: str):
             return lambda t: said(t) and not rules.denies_knowing(t) and not rules.clear_no(t)
         return lambda t: rules.denies_knowing(t) or rules.clear_no(t)
     if answer == "yes":
-        return rules.clear_yes
+        # The decision needs an explicit yes; "entendido" or "ok" only acknowledge (review 2026-12-09).
+        return rules.clear_accept if question == "decision" else rules.clear_yes
     if question == "decision":
         return rules.clear_no
     return lambda t: said(t) and not rules.clear_yes(t)     # "understands": no → explained again
