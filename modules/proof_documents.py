@@ -32,6 +32,7 @@ from agents.proof_of_address import proof_of_address_agent
 from config import settings
 from metering import MeteredRunner
 from modules.sessions import _drop_session, _session_service
+from agents.id_document.document_types import DOCUMENT_LABELS, normalize_document_type
 from proof_documents.review import review_address, review_guarantor, review_payroll
 from schemas.proof_documents import (
     GuarantorRequest, GuarantorResponse, LoanSignatureResponse, MAX_BYTES, ProofRequest, ProofResponse,
@@ -148,8 +149,11 @@ async def check_guarantor(req: GuarantorRequest) -> GuarantorResponse:
     contract, contract_mime = _decode(req.contractBase64)
     if "pdf" in ine_mime or "pdf" in contract_mime:
         raise HTTPException(415, "photos (JPEG/PNG) are required to compare signatures")
+    second = ("firma dibujada en pantalla por el aval (sin documento ni folio)" if req.signatureMode == "SCREEN"
+              else "documento de garantía firmado")
+    first = DOCUMENT_LABELS[normalize_document_type(req.documentType)]
     doc = await _read(_guarantor_runner, ine, ine_mime, (contract, contract_mime),
-                      text_prompt="Imagen 1: INE. Imagen 2: documento de garantía firmado.")
+                      text_prompt=f"Imagen 1: identificación del aval — {first}. Imagen 2: {second}.")
     today = datetime.now(timezone(timedelta(hours=-7))).date()   # Hermosillo
     result = review_guarantor(doc, req.expectedName, req.contractFolio, today)
     return GuarantorResponse(**result, agentName=guarantor_documents_agent.name)

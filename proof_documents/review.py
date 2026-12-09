@@ -7,6 +7,7 @@ from decimal import ROUND_FLOOR, Decimal
 
 from agents.id_document.curp import clean_curp
 from proof_documents.matching import MATCH, MISMATCH, MISSING, PARTIAL, match_address, match_name
+from proof_documents.payroll_debt import payroll_debt
 
 MIN_CONFIDENCE = 0.7
 _UTILITIES = {"ELECTRICITY", "WATER", "GAS", "INTERNET", "PHONE"}
@@ -147,7 +148,9 @@ def review_payroll(doc: dict, ine: dict, today: date, max_age_days: int) -> dict
     result = _finish(doc, checks, doc.get("documentType") == "PAYROLL", {"name", "curp"})
     # Only when the frequency agrees with the printed period: otherwise the person decides it.
     trusted = checks["payFrequency"] == MATCH and checks["amounts"] == MATCH
-    return {**result, "monthlyNetEstimate": monthly_net(net, frequency) if trusted else None}
+    factor = _MONTHLY_FACTOR.get(frequency) if trusted else None
+    return {**result, "monthlyNetEstimate": monthly_net(net, frequency) if trusted else None,
+            "payrollDebt": payroll_debt(doc.get("deductionLines"), deductions, factor) if doc else None}
 
 
 def _box(raw) -> list[float]:
@@ -163,9 +166,37 @@ def _box(raw) -> list[float]:
     return [round(xmin, 4), round(ymin, 4), round(xmax, 4), round(ymax, 4)]
 
 
+_MONTHS = {"ENE": 1, "JAN": 1, "FEB": 2, "MAR": 3, "ABR": 4, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7,
+           "AGO": 8, "AUG": 8, "SEP": 9, "SEPT": 9, "OCT": 10, "NOV": 11, "DIC": 12, "DEC": 12}
+
+
+def _expiry_dates(text: str) -> list[date]:
+    """Full dates printed on a passport or license: 31/12/2030, 2030-12-31, 31 DIC 2030 (es/en)."""
+    found = []
+    for d, m, y in re.findall(r"\b(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d{2})\b", text):
+        found.append((int(y), int(m), int(d)))
+    for y, m, d in re.findall(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", text):
+        found.append((int(y), int(m), int(d)))
+    for d, mon, y in re.findall(r"\b(\d{1,2})\s*[/\-]?\s*([A-Z]{3,4})\.?\s*[/\-]?\s*(20\d{2})\b", text.upper()):
+        if mon in _MONTHS:
+            found.append((int(y), _MONTHS[mon], int(d)))
+    dates = []
+    for y, m, d in found:
+        try:
+            dates.append(date(y, m, d))
+        except ValueError:
+            pass
+    return dates
+
+
 def _in_force(vigencia, today: date) -> bool:
-    """The last year printed in VIGENCIA ("2021 - 2031") is this year or later."""
-    years = [int(y) for y in re.findall(r"\b(20\d{2})\b", str(vigencia or ""))]
+    """The ID is current. A full expiry date (passport, license) must be today or later; an INE's
+    VIGENCIA year range ("2021 - 2031") must end this year or later."""
+    text = str(vigencia or "")
+    dates = _expiry_dates(text)
+    if dates:
+        return max(dates) >= today
+    years = [int(y) for y in re.findall(r"\b(20\d{2})\b", text)]
     return bool(years) and max(years) >= today.year
 
 

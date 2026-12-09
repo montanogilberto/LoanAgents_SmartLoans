@@ -12,6 +12,8 @@ class ExtractIdRequest(BaseModel):
     imageBackUrl: str | None = None
     imageFrontBase64: str | None = None
     imageBackBase64: str | None = None
+    # 'INE' (default, older callers), 'Passport' or 'Driver License'.
+    documentType: str = "INE"
 
 
 class ExtractIdFields(BaseModel):
@@ -24,7 +26,10 @@ class ExtractIdFields(BaseModel):
     cic: str = ""
     ocr: str = ""
     # RFC-015: last year of the front's "VIGENCIA" (valid through Dec 31), or empty.
+    # Passport / license: the last year of its expiry date.
     vigencia: str = ""
+    # Passport number / license number; empty for the INE (it has claveElector).
+    documentNumber: str = ""
 
 
 class ExtractIdResponse(BaseModel):
@@ -52,7 +57,10 @@ class ValidateFaceRequest(BaseModel):
     # Presence video and the INE portrait side. Both optional — the agent
     # degrades its verdict rather than erroring when they are absent.
     video: FaceAsset | None = None
+    # The ID's portrait side. Named ineFront for compatibility; it holds the
+    # passport data page or the license front when documentType says so.
     ineFront: FaceAsset | None = None
+    documentType: str = "INE"
 
 
 class FaceValidationCheck(BaseModel):

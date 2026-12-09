@@ -760,6 +760,11 @@
             "title": "Curp",
             "type": "string"
           },
+          "documentNumber": {
+            "default": "",
+            "title": "Documentnumber",
+            "type": "string"
+          },
           "domicilio": {
             "default": "",
             "title": "Domicilio",
@@ -791,6 +796,11 @@
       },
       "ExtractIdRequest": {
         "properties": {
+          "documentType": {
+            "default": "INE",
+            "title": "Documenttype",
+            "type": "string"
+          },
           "imageBackBase64": {
             "anyOf": [
               {
@@ -1390,6 +1400,12 @@
             "title": "Contractfolio",
             "type": "string"
           },
+          "documentType": {
+            "default": "INE",
+            "maxLength": 40,
+            "title": "Documenttype",
+            "type": "string"
+          },
           "expectedName": {
             "maxLength": 200,
             "minLength": 3,
@@ -1400,6 +1416,15 @@
             "maxLength": 13981213,
             "minLength": 1,
             "title": "Inebase64",
+            "type": "string"
+          },
+          "signatureMode": {
+            "default": "PAPER",
+            "enum": [
+              "PAPER",
+              "SCREEN"
+            ],
+            "title": "Signaturemode",
             "type": "string"
           }
         },
@@ -2350,6 +2375,18 @@
             ],
             "title": "Monthlynetestimate"
           },
+          "payrollDebt": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payrolldebt"
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -2894,6 +2931,11 @@
       },
       "ValidateFaceRequest": {
         "properties": {
+          "documentType": {
+            "default": "INE",
+            "title": "Documenttype",
+            "type": "string"
+          },
           "down": {
             "anyOf": [
               {

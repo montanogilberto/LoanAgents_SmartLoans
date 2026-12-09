@@ -108,8 +108,8 @@ def say_obligation(applicant_first: str) -> str:
     # Same message as the aval's page and the SMS (smartloans src/config/gmoRole.ts), user 2026-11-28.
     return (f"Ser aval significa que, si {applicant_first} no paga su préstamo, usted podría tener que responder por "
             "esa deuda, de acuerdo con el documento de garantía que firme. Esta llamada no le obliga a pagar ni lo "
-            "convierte en aval. Para ser aval será necesario aceptar expresamente y firmar un documento de garantía "
-            "en físico. ¿Le queda claro?")
+            "convierte en aval. Para ser aval será necesario aceptar expresamente y firmar el documento de garantía "
+            "en el enlace que le enviaremos. ¿Le queda claro?")
 
 
 SAY_DECISION = "¿Está de acuerdo, por su propia voluntad, en que sigamos con el proceso para que sea aval?"
@@ -119,7 +119,8 @@ SAY_RESULT = {
     # in physical form creates an obligation (user 2026-11-28).
     ACCEPTS: "Gracias. Ha quedado registrada su respuesta afirmativa a esta invitación. Esto todavía no lo convierte "
              "en aval ni genera una obligación de pago. Eso solo podría ocurrir si posteriormente acepta y firma el "
-             "documento de garantía en físico. ¿Tiene alguna duda o comentario?",
+             "documento de garantía en el enlace que le enviaremos; para firmarlo tenga a la mano una identificación "
+             "vigente: INE, licencia de conducir o pasaporte. ¿Tiene alguna duda o comentario?",
     DECLINES: "Entiendo. Su decisión ha quedado registrada. No tiene ninguna obligación de continuar con este proceso. "
               "Gracias por su tiempo.",
     UNSURE: "Entendido, no tiene que decidir ahora. El equipo le dará seguimiento. ¿Tiene alguna duda o comentario?",

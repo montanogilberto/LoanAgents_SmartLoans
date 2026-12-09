@@ -14,7 +14,10 @@ single onboarding session:
     grabbed at the moment they were asked to turn their head that way during a
     liveness challenge.
   - PRESENCE VIDEO: a short clip recorded in the applicant's environment.
-  - INE: the photo side of the applicant's Mexican voter ID card.
+  - INE: the photo side of the applicant's government ID. Usually the Mexican
+    voter ID card; when its label says PASSPORT or DRIVER'S LICENSE it is that
+    document's photo page or front instead. Everywhere below, "INE" means this
+    ID document, whichever it is.
 
 # WHAT YOU ARE DECIDING (and what you are NOT)
 
