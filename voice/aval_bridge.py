@@ -110,13 +110,25 @@ def follow_up_line() -> str:
     return FOLLOW_UP_TEAM
 
 
+# How to address the aval (2026-12-09): chosen by the titular before the call, never inferred from the
+# name or the voice. Unknown or missing → NEUTRAL.
+_TITLES = {"MR": "el señor", "MRS": "la señora", "NEUTRAL": ""}
+
+
+def preferred_title(payload: dict) -> str:
+    title = payload.get("preferredTitle")
+    return title if title in _TITLES else "NEUTRAL"
+
+
 def build_call_context(payload: dict, now_local: datetime) -> dict:
     """What the model is told first: no surname, no applicant, no word about a loan."""
     first = ((payload.get("guarantorName") or "").split() or [""])[0]
-    return {"companyName": payload.get("companyName"), "firstName": first,
+    title = preferred_title(payload)
+    who = f"{_TITLES[title]} {first}".strip()
+    return {"companyName": payload.get("companyName"), "firstName": first, "preferredTitle": title,
             "today": now_local.date().isoformat(), "followUp": follow_up_line(),
             "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual y "
-                       f"esta llamada puede ser grabada. ¿Hablo con {first}?"}
+                       f"esta llamada puede ser grabada. ¿Hablo con {who}?"}
 
 
 def refusal(payload: dict, now_local: datetime) -> str | None:

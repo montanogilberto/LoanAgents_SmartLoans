@@ -380,3 +380,91 @@ def test_the_relationship_comes_from_what_was_heard_not_the_model(live):
                                       ("no sé", False), ("no estoy seguro", False), ("sí", False), ("", False)])
 def test_clear_no(heard, no):
     assert rules.clear_no(heard) is no
+
+
+@pytest.mark.parametrize("heard, ok", [
+    ("Nallely Osuna", True),
+    ("Nayeli Osuna", True),             # prod 2026-12-09: speech-to-text spells "Nallely" as "Nayeli"
+    ("Soy Nayely Ozuna López", True),   # y/ll, z/s, a third word
+    ("Nayeli", False),                  # first name alone is never enough
+    ("Ana Osuna", False),               # another first name
+    ("Nayeli Pérez", False),            # another surname
+    ("No soy Nayeli Osuna", False),
+])
+def test_full_name_is_compared_by_how_it_sounds(heard, ok):
+    assert rules.says_full_name(heard, "Nallely Osuna") is ok
+
+
+@pytest.mark.parametrize("a, b", [("Guillermo", "Giyermo"), ("Héctor", "Ector"), ("Cecilia", "Sesilia"),
+                                  ("Chávez", "Chabes"), ("Enrique", "Enrike")])
+def test_spanish_spellings_sound_the_same(a, b):
+    assert rules.sounds(rules.words(a)[0]) == rules.sounds(rules.words(b)[0])
+
+
+# ── Review 2026-12-09 ──────────────────────────────────────────────────
+
+@pytest.mark.parametrize("heard, consent", [
+    ("Sí, acepto continuar", True), ("Sí", True), ("De acuerdo", True), ("Claro que sí", True),
+    ("Entendido", False), ("Entiendo", False), ("Ok", False), ("Perfecto", False),   # acknowledge only
+    ("Sí, pero lo tengo que pensar", False), ("No estoy seguro", False), ("No acepto", False),
+])
+def test_consent_needs_an_explicit_yes(heard, consent):
+    assert rules.clear_accept(heard) is consent
+
+
+def test_understanding_still_accepts_entiendo():
+    assert rules.clear_yes("Sí, entiendo") and rules.clear_yes("Entendido")
+
+
+@pytest.mark.parametrize("a, b, same", [("Peña", "Pena", False), ("Muñoz", "Munoz", False),
+                                        ("Carro", "Caro", False), ("Nallely", "Nayeli", True)])
+def test_sounds_keeps_n_tilde_and_rr(a, b, same):
+    assert (rules.sounds(rules.words(a)[0]) == rules.sounds(rules.words(b)[0])) is same
+
+
+def test_words_keeps_n_tilde():
+    assert rules.words("María PEÑA Muñoz") == ["maria", "peña", "muñoz"]
+
+
+@pytest.mark.parametrize("heard, result", [
+    ("No soy su familiar, soy su vecino", "DIFFERENT"),
+    ("No es mi familiar", "DIFFERENT"),
+    ("Soy su familiar, es mi hermana", "MATCH"),
+    ("Es mi vecina", "DIFFERENT"),
+    ("Sí la conozco", "UNCLEAR"),
+])
+def test_relationship_handles_a_denied_relation(heard, result):
+    assert rules.relationship_check("Familiar", heard) == result
+
+
+def test_transcript_pieces_are_read_joined_and_spaced():
+    from agents.aval_voice import live_state
+    live_state.register("t-pieces")
+    try:
+        for piece in ("Na", "yeli", "Osuna"):          # a fragment, then a word without its space
+            live_state.add_customer_text("t-pieces", piece)
+        assert live_state.customer_text_since("t-pieces", 0.0) == "NayeliOsuna"
+        assert live_state.customer_text_since("t-pieces", 0.0, sep=" ") == "Na yeli Osuna"
+        assert rules.says_full_name("Nayeli Osuna", "Nallely Osuna")
+    finally:
+        live_state.unregister("t-pieces")
+
+
+@pytest.mark.parametrize("title, opening_ends", [
+    ("MRS", "¿Hablo con la señora Ana?"), ("MR", "¿Hablo con el señor Ana?"),
+    ("NEUTRAL", "¿Hablo con Ana?"), (None, "¿Hablo con Ana?"), ("DR", "¿Hablo con Ana?"),
+])
+def test_the_opening_uses_the_chosen_form_of_address(title, opening_ends):
+    from voice import aval_bridge as bridge
+    ctx = bridge.build_call_context({**GOOD, "guarantorName": "Ana Pérez López", "preferredTitle": title}, TEN_AM)
+    assert ctx["opening"].endswith(opening_ends)
+    assert ctx["preferredTitle"] == (title if title in ("MR", "MRS", "NEUTRAL") else "NEUTRAL")
+    assert "pérez" not in str(ctx).lower()          # still never the surname before identity
+
+
+def test_prompt_never_guesses_the_title_and_needs_an_explicit_yes():
+    from agents.aval_voice.prompt import INSTRUCTION, PROMPT_VERSION
+    assert PROMPT_VERSION == "aval_voice_v1.4"
+    assert "Never guess it from the name or the voice" in INSTRUCTION
+    assert "Only an explicit yes" in INSTRUCTION
+
