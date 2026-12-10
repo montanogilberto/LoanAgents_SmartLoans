@@ -1,9 +1,10 @@
 """WhatsApp: customer conversations (reservations / campaign) and the POS insights summary."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from modules import whatsapp_conversation, whatsapp_insights
+from modules import whatsapp_conversation, whatsapp_insights, whatsapp_reference
 from schemas.whatsapp import (
-    WhatsAppInsightsRequest, WhatsAppInsightsResponse, WhatsAppReservationsRequest, WhatsAppReservationsResponse,
+    WhatsAppInsightsRequest, WhatsAppInsightsResponse, WhatsAppReferenceRequest, WhatsAppReferenceResponse,
+    WhatsAppReservationsRequest, WhatsAppReservationsResponse,
 )
 
 router = APIRouter()
@@ -31,3 +32,12 @@ async def support_whatsapp_insights(req: WhatsAppInsightsRequest) -> WhatsAppIns
     action, and needs the business doesn't cover. Advisory, read-only; the
     backend never stores it or sends it to customers."""
     return await whatsapp_insights.support_whatsapp_insights(req)
+
+
+@router.post("/support/whatsapp-reference", response_model=WhatsAppReferenceResponse,
+             dependencies=[Depends(whatsapp_reference.authorized)])
+async def support_whatsapp_reference(req: WhatsAppReferenceRequest) -> WhatsAppReferenceResponse:
+    """A personal reference answering on WhatsApp whether they know the client
+    (smartloans_backend creditAssessment.reference_whatsapp_reply, X-Worker-Key).
+    Advisory: the backend stores the answer and decides whether it matches."""
+    return await whatsapp_reference.whatsapp_reference(req)

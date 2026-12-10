@@ -68,6 +68,7 @@ def test_clear_yes(heard, ok):
 @pytest.mark.parametrize("declared,heard,out", [
     ("Familiar", "sí, es mi hermano", "MATCH"), ("Familiar", "es mi vecino", "DIFFERENT"),
     ("Trabajo", "somos compañeros de trabajo", "MATCH"), ("Amistad", "lo conozco", "UNCLEAR"),
+    ("Familiar", "sí, es mi cuñado", "MATCH"), ("Trabajo", "somos compañeros", "MATCH"),     # ñ never matched
     ("Otra", "es mi amigo", "NOT_COMPARED"), (None, "es mi amigo", "NOT_COMPARED")])
 def test_relationship(declared, heard, out):
     assert rules.relationship_check(declared, heard) == out

@@ -2,7 +2,7 @@
 (each bridge refuses the socket unless Twilio's signature and our signed call token check out)."""
 from fastapi import APIRouter, WebSocket
 
-from voice import aval_bridge, collections_bridge, twilio_bridge
+from voice import aval_bridge, collections_bridge, reference_bridge, twilio_bridge
 
 router = APIRouter()
 
@@ -23,3 +23,9 @@ async def collections_stream(ws: WebSocket) -> None:
 async def aval_stream(ws: WebSocket) -> None:
     """Calls to a proposed aval: off until AVAL_CALL_SECRET is set."""
     await aval_bridge.twilio_stream(ws)
+
+
+@router.websocket("/voice/reference-stream")
+async def reference_stream(ws: WebSocket) -> None:
+    """Calls to a personal reference (the aval's call secret, token purpose "reference")."""
+    await reference_bridge.twilio_stream(ws)

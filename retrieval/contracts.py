@@ -190,6 +190,15 @@ CONTRACTS: dict[str, Contract] = {
             FieldSpec("understandsObligation", str, required=True, enum=("yes", "no", "unsure")),
         ),
     ),
+    "REFERENCE_ANSWER": Contract(
+        capability="REFERENCE_ANSWER",
+        description="agents/reference_voice and reference_whatsapp — whether a personal reference knows the client. The "
+                    "backend stores it and decides if the relationship matches; who answered comes from the route",
+        fields=(
+            FieldSpec("answer", str, required=True, enum=("KNOWS", "DOES_NOT_KNOW", "OPTED_OUT", "REFUSED")),
+            FieldSpec("relationship", str, required=False, enum=("FAMILY", "FRIEND", "WORK", "NEIGHBOR", "OTHER")),
+        ),
+    ),
     "SEND_CLIENT_QR": Contract(
         capability="SEND_CLIENT_QR",
         description="agents/whatsapp_reservations — the sender's own client QR (CLIENT:<id>:<name>, the one the POS scanner reads); the backend matches the client by the WhatsApp phone and sends the image (no confirmation step)",

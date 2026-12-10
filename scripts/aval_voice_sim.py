@@ -42,6 +42,7 @@ from routes_ import voice as voice_routes  # noqa: E402
 from voice.audio import pcm16_to_ulaw  # noqa: E402
 from voice.call_token import sign_call_token  # noqa: E402
 
+STREAM_PATH = "/voice/aval-stream"     # scripts/reference_voice_sim.py points it at the reference call
 FRAME = 160            # 20 ms of μ-law at 8 kHz
 SILENCE = b"\xff" * FRAME
 PAYLOAD = {"purpose": "aval", "companyId": 1008, "clientId": 900001, "guarantorId": 900001,
@@ -204,7 +205,7 @@ async def one_call(port: int, name: str, verbose: bool = True) -> dict:
             print(f"  CLIENTE: {text}")
         outgoing.extend(tts_ulaw(text))
 
-    async with websockets.connect(f"ws://127.0.0.1:{port}/voice/aval-stream") as ws:
+    async with websockets.connect(f"ws://127.0.0.1:{port}{STREAM_PATH}") as ws:
         await ws.send(json.dumps({"event": "connected"}))
         await ws.send(json.dumps({"event": "start", "start": {
             "streamSid": "MZsim", "callSid": f"CAsim-{name}-{int(time.time())}",
