@@ -45,7 +45,7 @@ from voice.call_token import sign_call_token  # noqa: E402
 
 FRAME = 160            # 20 ms of μ-law at 8 kHz
 SILENCE = b"\xff" * FRAME
-PAYLOAD = {"purpose": "collections", "companyId": 1008, "clientId": 900001, "loanId": 900001,
+PAYLOAD = {"purpose": "collections", "collectionContactId": 900001, "companyId": 1008, "clientId": 900001, "loanId": 900001,
            "companyName": "Grupo Prueba", "customerName": "Ana Hernández López",
            "contactsToday": 0, "optedOut": False}
 SITUATION = {"status": "overdue", "asOf": "", "overdueCount": 1, "overdueAmount": 1500.0,

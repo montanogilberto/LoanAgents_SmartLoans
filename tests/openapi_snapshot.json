@@ -3437,6 +3437,68 @@
         "title": "WhatsAppInsightsTopicCount",
         "type": "object"
       },
+      "WhatsAppReferenceRequest": {
+        "properties": {
+          "applicantName": {
+            "title": "Applicantname",
+            "type": "string"
+          },
+          "companyId": {
+            "title": "Companyid",
+            "type": "integer"
+          },
+          "firstName": {
+            "default": "",
+            "title": "Firstname",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "referenceId": {
+            "title": "Referenceid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "companyId",
+          "referenceId",
+          "applicantName",
+          "message"
+        ],
+        "title": "WhatsAppReferenceRequest",
+        "type": "object"
+      },
+      "WhatsAppReferenceResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship"
+          },
+          "reply": {
+            "default": "",
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "WhatsAppReferenceResponse",
+        "type": "object"
+      },
       "WhatsAppRequest": {
         "properties": {
           "clientId": {
@@ -5164,6 +5226,57 @@
           }
         },
         "summary": "Support Whatsapp Insights"
+      }
+    },
+    "/support/whatsapp-reference": {
+      "post": {
+        "description": "A personal reference answering on WhatsApp whether they know the client\n(smartloans_backend creditAssessment.reference_whatsapp_reply, X-Worker-Key).\nAdvisory: the backend stores the answer and decides whether it matches.",
+        "operationId": "support_whatsapp_reference_support_whatsapp_reference_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppReferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppReferenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Support Whatsapp Reference"
       }
     },
     "/support/whatsapp-reservations": {

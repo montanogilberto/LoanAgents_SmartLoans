@@ -87,3 +87,19 @@ class WhatsAppInsightsResponse(BaseModel):
     commonDoubts: list[WhatsAppCommonDoubt] = []
     unmetNeeds: list[str] = []
     messagesAnalyzed: int = 0
+
+
+class WhatsAppReferenceRequest(BaseModel):
+    companyId: int
+    referenceId: int
+    firstName: str = ""
+    applicantName: str
+    message: str
+
+
+class WhatsAppReferenceResponse(BaseModel):
+    # KNOWS (+ relationship) | DOES_NOT_KNOW | OPTED_OUT | REFUSED: final, the backend stores it and thanks them.
+    # PENDING: send reply. OTHER_TOPIC: not about this; the backend's normal WhatsApp flow answers.
+    answer: str
+    relationship: str | None = None
+    reply: str = ""

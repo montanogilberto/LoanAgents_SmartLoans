@@ -125,7 +125,10 @@ async def confirm_customer_identity(what_they_said: str, tool_context: ToolConte
         # They said so before we asked: no amount is told and nothing is collected.
         tool_context.state["pending_action"] = request_human("dice que ya pagó")
         return {"confirmed": True, "alreadyPaid": True, "say": SAY_PAID}
-    return {"confirmed": True, "loan": spoken_loan(tool_context.state.get("coll_situation") or {})}
+    loan = spoken_loan(tool_context.state.get("coll_situation") or {})
+    if loan:
+        tool_context.state["coll_amount_told"] = True   # the result reports what was said (RFC-006 §3.2)
+    return {"confirmed": True, "loan": loan}
 
 
 def propose_action(capability: str, fields: dict, confirmation_summary: str, tool_context: ToolContext) -> dict:

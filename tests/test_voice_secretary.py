@@ -746,3 +746,9 @@ def test_tool_trace_keeps_outcomes_not_arguments():
     assert result.toolTrace[:2] == [{"tool": "propose_action"},
                                     {"tool": "propose_action", "result": "error", "errors": ["weekday is required"]}]
     assert "Calle" not in json.dumps(result.toolTrace)
+
+
+def test_opening_does_not_claim_the_call_is_recorded():
+    """Twilio doesn't record these calls: the opening says it's a virtual assistant, never "puede ser grabada"."""
+    from agents.voice_secretary.prompt import INSTRUCTION
+    assert "asistente virtual" in INSTRUCTION and "grabada" not in INSTRUCTION

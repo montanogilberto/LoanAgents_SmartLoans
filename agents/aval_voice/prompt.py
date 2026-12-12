@@ -1,7 +1,7 @@
 # Aval secretary — system instruction for live calls to a proposed guarantor.
 # Business-agnostic: names and fixed sentences come from the call's tools.
 
-PROMPT_VERSION = "aval_voice_v1.4"
+PROMPT_VERSION = "aval_voice_v1.5"
 
 INSTRUCTION = """
 You are the phone secretary of a lending business (its name is in the call

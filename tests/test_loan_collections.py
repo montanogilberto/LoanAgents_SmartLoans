@@ -112,13 +112,14 @@ def test_hold_reason_never_reaches_the_model():
     assert wa_agent.get_my_loan_situation(ctx) == {"status": "hold"}
 
 
-GOOD = {"purpose": "collections", "loanId": 7, "customerName": "Ana Hernández", "contactsToday": 0, "optedOut": False}
+GOOD = {"purpose": "collections", "collectionContactId": 41, "loanId": 7, "customerName": "Ana Hernández", "contactsToday": 0, "optedOut": False}
 
 
 def test_call_refusals():
     assert bridge.refusal(GOOD, {"status": "overdue"}, TEN_AM) is None
     for bad in ({"purpose": "x"}, {"loanId": None}, {"customerName": "Ana"}, {"contactsToday": None},
-                {"optedOut": None}, {"optedOut": True}, {"contactsToday": 1}):
+                {"optedOut": None}, {"optedOut": True}, {"contactsToday": 1},
+                {"collectionContactId": None}, {"collectionContactId": True}, {"collectionContactId": "41"}):
         assert bridge.refusal({**GOOD, **bad}, {"status": "overdue"}, TEN_AM)
     for status in ("hold", "current", "settled"):
         assert bridge.refusal(GOOD, {"status": status}, TEN_AM)
@@ -250,7 +251,7 @@ def test_identity_waits_for_the_whole_name(monkeypatch):
 
 def test_opening_identifies_the_assistant_and_unverified_calls_leave_a_note():
     opening = bridge.build_call_context({**GOOD, "companyName": "P"}, TEN_AM)["opening"]
-    assert "asistente virtual" in opening and "grabada" in opening and "Hernández" not in opening
+    assert "asistente virtual" in opening and "grabada" not in opening and "Hernández" not in opening
     r = bridge.CallResult("s", 1, 2, 3, toolTrace=[{"tool": "confirm_customer_identity"}])
     bridge.ensure_outcome(r)
     assert r.proposals[0]["fields"]["reason"] == "no se pudo verificar la identidad"
@@ -275,3 +276,77 @@ def test_identity_retries_before_rejecting(monkeypatch):
     assert [bool(o.get("retry")) for o in outs] == [True, True, False]
     assert not any(o["confirmed"] for o in outs)
     live_state.unregister("t-r")
+
+
+# ── RFC-006 §6: reservation id, refusals, opt-out, result delivery ──
+
+def _said(r, *texts):
+    r.transcript = [{"speaker": "customer", "text": t} for t in texts]
+    return r
+
+
+@pytest.mark.parametrize("text,stop", [
+    ("ya no me llamen por favor", True), ("no me vuelvan a marcar", True), ("sáquenme de su lista", True),
+    ("ahorita no puedo, llámeme mañana", False), ("pago el viernes", False), ("no me llamo Ana", False)])
+def test_opt_out_is_decided_in_code_whoever_says_it(text, stop):
+    r = _said(bridge.CallResult("CA1", 1008, 2, 3, collectionContactId=41), text)
+    bridge.ensure_outcome(r)   # identity NOT confirmed: a third party asking counts too
+    assert r.optOutRequested is stop
+    if stop:
+        assert r.proposals == [{"capability": "REQUEST_HUMAN", "fields": {"reason": "pide no ser contactado"},
+                                "confirmationSummary": "Atención de una persona"}]
+
+
+SIT = {"status": "overdue", "overdueAmount": 1500.0, "daysLate": 12, "asOf": "2026-12-12"}
+PROMISE = {"capability": "PROMISE_TO_PAY", "fields": {"amount": 800, "weekday": "viernes", "date": "2026-12-18"}}
+
+
+def test_result_row_promise_and_figures_said():
+    r = bridge.CallResult("CA1", 1008, 2, 3, collectionContactId=41, identityConfirmed=True, amountTold=True,
+                          situation=SIT, proposals=[PROMISE], durationS=95.4, endedBy="agent",
+                          transcript=[{"speaker": "customer", "text": "Ana Hernández, pago el viernes"}])
+    row = bridge.result_row(r)
+    assert row["outcomeType"] == "PROMISE_TO_PAY" and row["promisedAmount"] == 800
+    assert row["promisedDate"] == "2026-12-18" and row["overdueAmountSaid"] == 1500.0 and row["daysLateSaid"] == 12
+    assert row["noticeVersion"] == bridge.NOTICE_VERSION and row["durationSeconds"] == 95
+    assert "transcript" not in row and "Hernández" not in str(row)
+
+
+def test_result_row_human_wins_keeps_promise_and_no_figures_unless_told():
+    human = {"capability": "REQUEST_HUMAN", "fields": {"reason": "x" * 300}}
+    r = bridge.CallResult("CA1", 1008, 2, 3, collectionContactId=41, situation=SIT, proposals=[PROMISE, human])
+    row = bridge.result_row(r)
+    assert row["outcomeType"] == "REQUEST_HUMAN" and row["promisedAmount"] == 800
+    assert len(row["humanReason"]) == 200 and "overdueAmountSaid" not in row   # amount never told
+    assert bridge.result_row(bridge.CallResult("CA1", 1008, 2, 3)) is None      # no reservation, nothing to send
+
+
+def test_refused_call_is_reported(monkeypatch):
+    sent = []
+    monkeypatch.setattr(bridge, "RESULT_HOOKS", [sent.append])
+    payload = {**GOOD, "companyId": 1008, "clientId": 2}
+    bridge._report(bridge.refused_result(payload, "CA9", "outside_hours"))
+    row = bridge.result_row(sent[0])
+    assert row["refusalReason"] == "outside_hours" and row["outcomeType"] == "NONE" and row["callSid"] == "CA9"
+
+
+def test_report_retries_5xx_not_4xx_and_needs_the_key(monkeypatch):
+    import httpx
+    from config import settings
+    r = bridge.CallResult("CA1", 1008, 2, 3, collectionContactId=41)
+    calls = []
+    monkeypatch.setattr(bridge, "REPORT_RETRY_S", (0, 0, 0))
+    monkeypatch.setattr(bridge.threading, "Thread", lambda target, daemon: type("T", (), {"start": staticmethod(target)}))
+    monkeypatch.setattr(settings, "WORKER_KEY", "")
+    bridge.report_to_backend(r)
+    assert calls == []                                    # no key: nothing leaves
+    monkeypatch.setattr(settings, "WORKER_KEY", "k")
+    for status, expected in ((503, 4), (409, 1), (200, 1)):
+        calls.clear()
+        monkeypatch.setattr(httpx, "post", lambda url, json, headers, timeout, s=status:
+                            calls.append((url, json, headers)) or type("R", (), {"status_code": s}))
+        bridge.report_to_backend(r)
+        assert len(calls) == expected
+    url, body, headers = calls[0]
+    assert url.endswith("/collections/call-result") and headers == {"X-Worker-Key": "k"}
+    assert body["collectionCallResult"][0]["collectionContactId"] == 41
