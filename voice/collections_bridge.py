@@ -5,8 +5,10 @@ Independent from the secretary's bridge, on its own route and its own secret
 
 This module answers a stream; it can't dial. Before a word is spoken it reads the
 loan itself and refuses unless the loan is overdue on verified data and the hour
-is allowed. Nothing is written and no result is delivered anywhere yet:
-the CallResult goes to RESULT_HOOKS. No transcript, name or phone is logged.
+is allowed. Nothing is written here: the CallResult goes to RESULT_HOOKS, and
+report_to_backend sends it to smartloans_backend (/collections/call-result, RFC-006),
+which stores it for a person to review. A refused call is reported too. No transcript,
+name or phone is logged or sent.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import hmac
 import json
 import logging
 import os
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -34,7 +37,7 @@ from agents.collections_voice import live_state
 from agents.collections_voice.agent import SAY_PAID
 from agents.collections_voice.prompt import PROMPT_VERSION
 from metering import MeteredRunner, UsageMeter, bind_metering, unbind_metering
-from loan_collections.handoff import SAYS_PAID, request_human
+from loan_collections.handoff import SAYS_PAID, asks_not_to_be_contacted, request_human
 from loan_collections.reminders import may_contact
 from loan_collections.situation import fetch_situation, hermosillo_now, next_days
 from modules.sessions import _session_service
@@ -44,6 +47,10 @@ from voice.call_token import InvalidCallToken, verify_call_token
 logger = logging.getLogger(__name__)
 
 APP_NAME = "loan_agents_collections_voice"
+AGENT_ID = "collections_voice_agent"
+# The opening's notice, stored with every contact (RFC-006 §3.7). v2: no recording claim — calls are not recorded.
+# Wording pending legal review (LEG-010).
+NOTICE_VERSION = "collections_notice_v2"
 VOICE_NAME = os.environ.get("VOICE_NAME", "Kore")
 WRAP_UP_AFTER_S = 4 * 60   # the agent is asked to close the call
 MAX_CALL_S = 6 * 60        # hard cap, whatever happens
@@ -86,6 +93,12 @@ class CallResult:
     identityConfirmed: bool = False
     tokens: dict = field(default_factory=dict)
     promptVersion: str = PROMPT_VERSION
+    collectionContactId: int | None = None   # the backend's reservation (RFC-006), from the signed token
+    refusalReason: str = ""                  # set when the call was refused before a word was said
+    noticeVersion: str = NOTICE_VERSION
+    optOutRequested: bool = False            # "no me llamen", decided in code (ensure_outcome)
+    amountTold: bool = False                 # confirm_customer_identity handed over the overdue figures
+    situation: dict = field(default_factory=dict, repr=False)
 
     @property
     def agreement(self) -> dict | None:
@@ -99,6 +112,8 @@ class CallResult:
         return {"callSid": self.callSid, "companyId": self.companyId, "loanId": self.loanId,
                 "durationS": round(self.durationS, 1), "endedBy": self.endedBy,
                 "agentTurns": self.agentTurns, "bargeIns": self.bargeIns, "repeatedQuestions": self.repeatedQuestions, "lineLevel": self.lineLevel, "identityConfirmed": self.identityConfirmed, "promptVersion": self.promptVersion,
+                "collectionContactId": self.collectionContactId, "refusalReason": self.refusalReason,
+                "optOutRequested": self.optOutRequested,
                 "proposals": [p.get("capability") for p in self.proposals], "tokens": self.tokens}
 
 
@@ -115,8 +130,8 @@ def build_call_context(payload: dict, now_local: datetime) -> dict:
             "customerFirstName": ((payload.get("customerName") or "").split() or [None])[0],
             "today": now_local.date().isoformat(), "nextDays": next_days(now_local.date()),
             "followUp": follow_up_line(),
-            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual y "
-                       f"esta llamada puede ser grabada. ¿Hablo con {(payload.get('customerName') or '').split()[0]}?"}
+            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual. "
+                       f"¿Hablo con {(payload.get('customerName') or '').split()[0]}?"}
 
 
 def refusal(payload: dict, situation: dict, now_local: datetime) -> str | None:
@@ -124,6 +139,8 @@ def refusal(payload: dict, situation: dict, now_local: datetime) -> str | None:
     by the backend; missing means unknown, so the call is refused."""
     if payload.get("purpose") != "collections" or not isinstance(payload.get("loanId"), int):
         return "not_a_collections_token"
+    if not _contact_id(payload):
+        return "no_collection_contact_id"     # placed without a backend reservation: nothing to report to
     if len((payload.get("customerName") or "").split()) < 2:
         return "no_full_name_to_verify"
     if not isinstance(payload.get("contactsToday"), int) or not isinstance(payload.get("optedOut"), bool):
@@ -131,6 +148,11 @@ def refusal(payload: dict, situation: dict, now_local: datetime) -> str | None:
     blocked = may_contact(now_local, payload["contactsToday"], payload["optedOut"])
     return blocked or (None if situation.get("status") == "overdue"
                        else f"situation_{situation.get('status')}_{situation.get('reason', '')}")
+
+
+def _contact_id(payload: dict) -> int | None:
+    value = payload.get("collectionContactId")
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
 def live_run_config() -> RunConfig:
@@ -164,7 +186,8 @@ class TwilioCall:
         self.stream_sid = stream_sid
         self.runner = runner or _runner
         self.result = CallResult(callSid=call_sid, companyId=payload["companyId"],
-                                 clientId=payload["clientId"], loanId=payload.get("loanId"))
+                                 clientId=payload["clientId"], loanId=payload.get("loanId"),
+                                 collectionContactId=_contact_id(payload), situation=situation)
         self.queue = LiveRequestQueue()
         self.downsampler = Downsampler24kTo8k()
         self.ending = False                 # end_call was called
@@ -314,6 +337,8 @@ class TwilioCall:
                     self.result.proposals.append(proposal)
                 if delta.get("voice_identity_confirmed"):
                     self.result.identityConfirmed = True
+                if delta.get("coll_amount_told"):
+                    self.result.amountTold = True
                 if delta.get("voice_end_call"):
                     self.ending = True
                     self.result.endedBy = "agent"
@@ -437,12 +462,17 @@ async def _wait_for_start(ws: WebSocket) -> dict:
 def ensure_outcome(result: CallResult) -> None:
     """Live runs told the customer "el equipo le dará seguimiento" and recorded
     nothing. Every call with a confirmed borrower leaves an outcome; "ya pagué"
-    always ends with a person, never with a promise alone."""
+    always ends with a person, never with a promise alone. "No me llamen" blocks
+    contact whoever said it (RFC-006 §3.6): a third party asking counts too."""
+    said = " ".join(t["text"] for t in result.transcript if t["speaker"] == "customer")
+    if asks_not_to_be_contacted(said):
+        result.optOutRequested = True
+        if not any(p.get("capability") == "REQUEST_HUMAN" for p in result.proposals):
+            result.proposals.append(request_human("pide no ser contactado"))
     if not result.identityConfirmed:
         if (any(t["tool"] == "confirm_customer_identity" for t in result.toolTrace) and not result.proposals):
             result.proposals.append(request_human("no se pudo verificar la identidad"))
         return
-    said = " ".join(t["text"] for t in result.transcript if t["speaker"] == "customer")
     if SAYS_PAID.search(said):
         result.proposals[:] = [p for p in result.proposals if p.get("capability") != "PROMISE_TO_PAY"]
         if not result.proposals:
@@ -451,8 +481,82 @@ def ensure_outcome(result: CallResult) -> None:
         result.proposals.append(request_human("llamada sin resultado registrado: revisar"))
 
 
+REPORT_RETRY_S = (1, 5, 30)     # RFC-006 §3.9; then the backend's sweep sends the call to a person
+
+
+def result_row(result: CallResult) -> dict | None:
+    """The body of /collections/call-result (prd_collectionContact.json). No transcript, name or phone.
+    None when there is no reservation to report to."""
+    if not result.collectionContactId:
+        return None
+    human = next((p for p in result.proposals if p.get("capability") == "REQUEST_HUMAN"), None)
+    promise = result.agreement
+    s = result.situation if result.amountTold else {}
+    row = {"collectionContactId": result.collectionContactId, "callSid": result.callSid,
+           "companyId": result.companyId, "clientId": result.clientId, "loanId": result.loanId,
+           "noticeVersion": result.noticeVersion, "identityConfirmed": result.identityConfirmed,
+           "durationSeconds": int(round(result.durationS)), "endedBy": result.endedBy or None,
+           "agentId": AGENT_ID, "promptVersion": result.promptVersion,
+           # Both kept: a person is needed, and the promise is information for them.
+           "outcomeType": "REQUEST_HUMAN" if human else "PROMISE_TO_PAY" if promise else "NONE",
+           "optOutRequested": result.optOutRequested}
+    if result.refusalReason:
+        row["refusalReason"] = result.refusalReason[:80]
+    if s.get("status") == "overdue":
+        row.update(overdueAmountSaid=s["overdueAmount"], daysLateSaid=s["daysLate"], situationAsOf=s.get("asOf"))
+    if promise:
+        f = promise.get("fields") or {}
+        row.update(promisedAmount=f.get("amount"), promisedDate=f.get("date"))
+    if human:
+        row["humanReason"] = str((human.get("fields") or {}).get("reason") or "")[:200]
+    return row
+
+
+def report_to_backend(result: CallResult) -> None:
+    """Sends the result to smartloans_backend (worker key), which stores it for review. Safe to repeat: the
+    same result again is a 200, a different one a 409. Retries on network errors and 5xx only. In a thread:
+    the call socket never waits on it."""
+    from config import settings
+
+    row = result_row(result)
+    if not settings.WORKER_KEY or row is None:
+        return
+
+    def send() -> None:
+        import httpx
+        for wait in (*REPORT_RETRY_S, None):
+            try:
+                resp = httpx.post(f"{settings.SMARTLOANS_BACKEND_URL}/collections/call-result",
+                                  json={"collectionCallResult": [row]},
+                                  headers={"X-Worker-Key": settings.WORKER_KEY}, timeout=20.0)
+                logger.info("[collections] result sent contact=%s status=%s", row["collectionContactId"], resp.status_code)
+                if resp.status_code < 500:
+                    return
+            except Exception as exc:  # noqa: BLE001 — the type only
+                logger.warning("[collections] result not sent contact=%s: %s", row["collectionContactId"], type(exc).__name__)
+            if wait is not None:
+                time.sleep(wait)
+        logger.error("[collections] result LOST contact=%s outcome=%s optOut=%s",
+                     row["collectionContactId"], row["outcomeType"], row["optOutRequested"])
+
+    threading.Thread(target=send, daemon=True).start()
+
+
+RESULT_HOOKS.append(report_to_backend)
+
+
+def refused_result(payload: dict, call_sid: str, why: str) -> CallResult:
+    """A call refused before a word was said: the backend still needs to close its reservation (REFUSED)."""
+    return CallResult(callSid=call_sid, companyId=payload["companyId"], clientId=payload["clientId"],
+                      loanId=payload.get("loanId"), collectionContactId=_contact_id(payload), refusalReason=why)
+
+
 def _deliver(result: CallResult) -> None:
     ensure_outcome(result)
+    _report(result)
+
+
+def _report(result: CallResult) -> None:
     logger.info("[collections] call finished %s", json.dumps(result.safe_summary()))
     for hook in RESULT_HOOKS:
         try:
@@ -516,6 +620,8 @@ async def twilio_stream(ws: WebSocket) -> None:
     if why:
         logger.warning("[collections] call refused: %s", why)
         await ws.close(code=1008)
+        if _contact_id(payload) and isinstance(payload.get("companyId"), int) and isinstance(payload.get("clientId"), int):
+            _report(refused_result(payload, start.get("callSid", ""), why))
         return
 
     tokens = bind_metering(payload["companyId"], "/voice/collections-stream")

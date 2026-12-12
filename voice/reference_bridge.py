@@ -99,8 +99,8 @@ def build_call_context(payload: dict, now_local: datetime) -> dict:
     """What the model is told first: no surname, no applicant, no word about why we call."""
     first = ((payload.get("referenceName") or "").split() or [""])[0]
     return {"companyName": payload.get("companyName"), "firstName": first, "today": now_local.date().isoformat(),
-            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual y "
-                       f"esta llamada puede ser grabada. ¿Hablo con {first}?"}
+            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual. "
+                       f"¿Hablo con {first}?"}
 
 
 def refusal(payload: dict, now_local: datetime) -> str | None:

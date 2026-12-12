@@ -12,3 +12,11 @@ SAYS_PAID = re.compile(
 def request_human(reason: str) -> dict:
     return {"capability": "REQUEST_HUMAN", "fields": {"reason": reason},
             "confirmationSummary": "Atención de una persona"}
+
+
+def asks_not_to_be_contacted(text: str | None) -> bool:
+    """"No me llamen", "sáquenme de su lista": blocks collections contact at once (RFC-006 §3.6). Same rule as
+    the reference calls, tuned on live runs: "ahorita no" or "llámeme mañana" is not a stop. A false positive
+    only pauses contact until a person reviews it."""
+    from agents.reference_voice.rules import asks_to_stop
+    return asks_to_stop(text)

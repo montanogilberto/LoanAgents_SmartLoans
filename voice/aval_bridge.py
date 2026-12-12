@@ -127,8 +127,8 @@ def build_call_context(payload: dict, now_local: datetime) -> dict:
     who = f"{_TITLES[title]} {first}".strip()
     return {"companyName": payload.get("companyName"), "firstName": first, "preferredTitle": title,
             "today": now_local.date().isoformat(), "followUp": follow_up_line(),
-            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual y "
-                       f"esta llamada puede ser grabada. ¿Hablo con {who}?"}
+            "opening": f"Hola, le llamo de parte de {payload.get('companyName')}. Soy su asistente virtual. "
+                       f"¿Hablo con {who}?"}
 
 
 def refusal(payload: dict, now_local: datetime) -> str | None:

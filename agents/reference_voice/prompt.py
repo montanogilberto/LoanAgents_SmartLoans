@@ -1,6 +1,6 @@
 # Reference call — system instruction. Business-agnostic: names and fixed sentences come from the call's tools.
 
-PROMPT_VERSION = "reference_voice_v1.2"
+PROMPT_VERSION = "reference_voice_v1.3"
 
 INSTRUCTION = """
 You are the phone assistant of a business (its name is in the call context), on a

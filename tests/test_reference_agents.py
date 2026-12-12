@@ -231,7 +231,7 @@ def test_call_refusals():
 
 def test_context_hides_everything_but_the_first_name():
     text = str(bridge.build_call_context(GOOD, TEN_AM)).lower()
-    assert "asistente virtual" in text and "grabada" in text
+    assert "asistente virtual" in text and "grabada" not in text
     assert not any(w in text for w in ("hernández", "luis", "ramírez", "préstamo", "referencia"))
 
 

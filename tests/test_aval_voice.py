@@ -157,7 +157,7 @@ def test_call_refusals():
 
 def test_context_hides_everything_but_the_first_name():
     text = str(bridge.build_call_context(GOOD, TEN_AM)).lower()
-    assert "asistente virtual" in text and "grabada" in text
+    assert "asistente virtual" in text and "grabada" not in text
     assert not any(w in text for w in ("hernández", "luis", "ramírez", "préstamo", "aval", "familiar"))
 
 
@@ -465,7 +465,7 @@ def test_the_opening_uses_the_chosen_form_of_address(title, opening_ends):
 
 def test_prompt_never_guesses_the_title_and_needs_an_explicit_yes():
     from agents.aval_voice.prompt import INSTRUCTION, PROMPT_VERSION
-    assert PROMPT_VERSION == "aval_voice_v1.4"
+    assert PROMPT_VERSION == "aval_voice_v1.5"
     assert "Never guess it from the name or the voice" in INSTRUCTION
     assert "Only an explicit yes" in INSTRUCTION
 
