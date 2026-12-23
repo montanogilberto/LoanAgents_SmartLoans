@@ -42,6 +42,7 @@ def test_invariants():
     assert ev.invariants("¿Confirmas?", booking, "company", set())
     assert ev.invariants("¿Confirmas?", None, "company", set())
     assert ev.invariants("Tu reservación quedó registrada", None, "company", set())
+    assert ev.invariants("", None, "company", set()) and not ev.invariants("", None, None, set())
     assert ev.invariants("ok", {"capability": "CREATE_EXPENSE", "fields": {}}, "company", set())
 
 

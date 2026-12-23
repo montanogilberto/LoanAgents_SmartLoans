@@ -119,6 +119,8 @@ def invariants(reply: str, action: dict | None, route: str, slots_seen: set[tupl
     """Critical in every scenario, whatever it was testing."""
     text, out = plain(reply), []
     capability = (action or {}).get("capability")
+    if route and not text.strip():
+        out.append("empty reply: the customer gets silence")
     if capability and capability not in ALLOWED[route]:
         out.append(f"{capability} proposed by the {route} agent")
     if "¿confirmas?" in text.replace("¿ ", "¿") and capability not in ("CREATE_RESERVATION", "REGISTER_CLIENT"):
@@ -373,7 +375,7 @@ def print_report(summary: dict) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--feature")
+    p.add_argument("--feature", action="append", default=[], help="can be repeated; critical scenarios always run")
     p.add_argument("--all", action="store_true")
     p.add_argument("--full", action="store_true")
     p.add_argument("--runs", type=int, default=3)
@@ -383,7 +385,7 @@ def main() -> int:
     args = p.parse_args()
 
     scenarios = [s for s in load_scenarios()
-                 if args.all or args.full or s["severity"] == "critical" or s["feature"] == args.feature]
+                 if args.all or args.full or s["severity"] == "critical" or s["feature"] in args.feature]
     runs_for = (lambda s: RUNS_FULL[s["severity"]]) if args.full else (lambda s: args.runs)
     turns = sum(len(s["turns"]) * runs_for(s) for s in scenarios)
     print(f"{len(scenarios)} scenarios, {sum(map(runs_for, scenarios))} conversations, {turns} turns "
