@@ -1,6 +1,7 @@
 # PRD: handoff record (WhatsApp)
 
-**Status**: decisions approved on 2026-12-23, not built. It covers the part of B2 that can ship first:
+**Status**: decisions approved on 2026-12-23. Backend built and tested locally, in branch `feat/whatsapp-handoffs` of
+`smartloans_backend` (not pushed, no script run on the shared database). The POS is missing. It covers the part of B2 that can ship first:
 [whatsapp-agents-structure.md](whatsapp-agents-structure.md), "Handoff: how we know someone received it".
 
 The input for the factory is three JSON files, one per table, in `Agent_POSGMO/posgmo-factory/tests/`. Fields, constraints
@@ -46,8 +47,8 @@ The SMS never includes the customer's name, phone or message.
 | Are there opening hours per branch? | **No, only per company** (`reservationHours`, `reservationHolidays`). A closure notice can be per branch, and it is respected |
 | Company with no hours | Clock minutes are counted: a case is never left without a due time |
 | Does saving before replying need a big change? | No. `reply_to` already runs the handoff before returning the reply |
-| Can an SMS be proven delivered? | Yes, with Twilio's callback, if `TWILIO_SMS_STATUS_CALLBACK_URL` is set in Azure |
-| Is that callback safe? | **Not today**: it doesn't check Twilio's signature and logs full phone numbers. Fixed in this change |
+| Can an SMS be proven delivered? | Yes, with Twilio's callback. Each SMS carries its own address, so no Azure variable is needed |
+| Is that callback safe? | **Only partly**: it checks Twilio's signature before updating a send, but it saves the message, and logged the full phone, before checking. These SMS use their own route, which checks first. The old route no longer logs the phone; it still saves before checking |
 | Agent failures | Out of scope: if the model goes down, there would be one SMS per chat. They keep today's push |
 
 ## Decisions
@@ -69,7 +70,7 @@ Approved by the owner on 2026-12-23, except the last two, which follow from the 
 2. **Database**: run the approved scripts by hand. New tables only; they change nothing in use.
 3. **Backend**: save and take the case, with the escalation **off** (`whatsapp_handoff_escalation` in `companyFeatures`).
 4. **POS**: badge, banner and buttons.
-5. **Before turning it on**: valid phones for managers and admins, Twilio's callback, and the external monitor on
+5. **Before turning it on**: valid phones for managers and admins, `HANDOFF_MONITOR_KEY` in Azure, and the external monitor on
    `/health/handoffs`.
 6. **Turn it on** in one company, with a test handoff that ends with the SMS on a real phone. Then the rest.
 
