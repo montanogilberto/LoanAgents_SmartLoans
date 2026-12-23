@@ -57,7 +57,9 @@ by `.github/workflows/` — **only on push to `main`**; `development` is not dep
 - Gemini Flash is not deterministic: run the behavior you changed at least 3 times and
   report the hit rate, not one lucky run.
 - Local `.env` has no `WORKER_KEY` → metering is off and `get_my_reward_points` returns
-  "unavailable". That's local only; production needs it set.
+  "unavailable". That's local only; production needs it set. The backend-only routes
+  (`modules/worker_auth.py`) answer 503 without it: to drive them locally, set a made-up
+  `WORKER_KEY` and send it as `X-Worker-Key` (tests: `tests/worker_client.py`).
 
 ## 5. Cross-repo flows to keep in mind
 - WhatsApp: Meta webhook → `smartloans_backend/modules/whatsappCloud.py` →

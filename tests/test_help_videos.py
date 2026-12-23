@@ -4,12 +4,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
 from google.genai.types import Content, Part
 
 import main
 from modules import agent_runtime, help_videos, loans
 from tools import backend_api
+from tests.worker_client import worker_client
 
 VIDEOS = [{"id": 12, "title": "3 formas de encontrarse", "summary": "Cómo conseguir un préstamo", "folder": "Pedir", "topics": "ofertas"}]
 FREE = {"conversationId": 1, "borrowerId": 2, "companyId": 1008, "message": "¿Cómo consigo un préstamo?"}
@@ -45,7 +45,7 @@ def _recommend(role="borrower", message="¿Cómo consigo un préstamo?"):
 def test_both_chat_paths_return_the_video(monkeypatch, extra):
     _reply(monkeypatch)
     _video_runner(monkeypatch, '```json\n{"videoId": 12}\n```')
-    body = TestClient(main.app).post("/negotiate", json={**FREE, **extra}).json()
+    body = worker_client(monkeypatch).post("/negotiate", json={**FREE, **extra}).json()
     assert body == {"reply": "Hola", "videoId": 12}
 
 
@@ -63,7 +63,7 @@ def test_model_failure_or_slowness_never_loses_the_reply(monkeypatch):
         yield
     monkeypatch.setattr(agent_runtime._help_video_runner, "run_async", slow)
     monkeypatch.setattr(help_videos, "TIMEOUT_SECONDS", 0.05)
-    assert TestClient(main.app).post("/negotiate", json=FREE).json() == {"reply": "Hola", "videoId": None}
+    assert worker_client(monkeypatch).post("/negotiate", json=FREE).json() == {"reply": "Hola", "videoId": None}
 
 
 def test_no_catalog_means_no_model_call(monkeypatch):

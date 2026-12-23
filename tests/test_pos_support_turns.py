@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from google.adk.events import Event, EventActions
 from google.genai.types import Content, FunctionResponse, Part
 
@@ -17,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import main  # noqa: E402
 from modules import agent_runtime  # noqa: E402
+from tests.worker_client import worker_client  # noqa: E402
 
 PROPOSAL = {"capability": "CREATE_CLIENT", "fields": {"firstName": "Ana"}, "confirmationSummary": "Crear a Ana"}
 FALLBACK = "No pude generar una respuesta en este momento. Intenta de nuevo."
@@ -62,13 +62,13 @@ def _ask(client, path, conversation_id, message):
 @pytest.mark.parametrize("path,runner,app_name,output_key,proposes", TOPICS, ids=IDS)
 def test_reply_is_this_turns_text(monkeypatch, path, runner, app_name, output_key, proposes):
     _script(monkeypatch, runner, app_name, output_key, [{"text": "  Hola, ¿en qué te ayudo?  "}])
-    assert _ask(TestClient(main.app), path, next(_conversation), "hola")["reply"] == "Hola, ¿en qué te ayudo?"
+    assert _ask(worker_client(monkeypatch), path, next(_conversation), "hola")["reply"] == "Hola, ¿en qué te ayudo?"
 
 
 @pytest.mark.parametrize("path,runner,app_name,output_key,proposes", TOPICS, ids=IDS)
 def test_empty_turn_never_resends_the_previous_reply(monkeypatch, path, runner, app_name, output_key, proposes):
     _script(monkeypatch, runner, app_name, output_key, [{"text": "Tienes 3 clientes nuevos."}, {"text": None}])
-    c, conv = TestClient(main.app), next(_conversation)
+    c, conv = worker_client(monkeypatch), next(_conversation)
     assert _ask(c, path, conv, "¿cuántos clientes?")["reply"] == "Tienes 3 clientes nuevos."
     assert _ask(c, path, conv, "3")["reply"] == FALLBACK
 
@@ -79,7 +79,7 @@ def test_proposal_is_returned_only_on_the_turn_that_made_it(monkeypatch, path, r
         {"text": "¿Confirmas que registre a Ana?", "propose": True},
         {"text": "Tienes 3 clientes nuevos."},
     ])
-    c, conv = TestClient(main.app), next(_conversation)
+    c, conv = worker_client(monkeypatch), next(_conversation)
     first = _ask(c, path, conv, "registra a Ana")
     assert first["pendingAction"] == PROPOSAL
     second = _ask(c, path, conv, "¿cuántos clientes tengo?")
@@ -98,7 +98,7 @@ def test_turns_still_share_the_conversation_session(monkeypatch):
             yield e
 
     monkeypatch.setattr(agent_runtime._pos_clients_support_runner, "run_async", spy)
-    c, conv = TestClient(main.app), next(_conversation)
+    c, conv = worker_client(monkeypatch), next(_conversation)
     _ask(c, "/support/pos-clients", conv, "uno")
     _ask(c, "/support/pos-clients", conv, "dos")
     assert seen == [f"pos-clients-support-{conv}"] * 2

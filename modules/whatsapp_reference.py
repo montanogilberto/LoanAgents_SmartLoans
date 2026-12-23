@@ -3,17 +3,14 @@ X-Worker-Key; it stores the answer. A stop, a refusal or "no lo conozco" is deci
 from __future__ import annotations
 
 import asyncio
-import hmac
 import json
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import Header, HTTPException
 from google.genai.types import Content, Part
 
 from agents.reference_voice import rules
 from agents.reference_whatsapp import reference_whatsapp_agent
-from config import settings
 from metering import MeteredRunner
 from modules.sessions import _drop_session, _get_or_create_pos_session, _session_service
 from schemas.whatsapp import WhatsAppReferenceRequest, WhatsAppReferenceResponse
@@ -24,13 +21,6 @@ _IDLE_SECONDS = 48 * 60 * 60      # the time a reference has to answer before th
 _turns: dict[str, tuple[asyncio.Lock, int]] = {}
 
 _runner = MeteredRunner(agent=reference_whatsapp_agent, app_name=APP_NAME, session_service=_session_service)
-
-
-def authorized(x_worker_key: str = Header(default="")) -> None:
-    if not settings.WORKER_KEY:
-        raise HTTPException(503, "not configured")
-    if not hmac.compare_digest(x_worker_key.encode(), settings.WORKER_KEY.encode()):
-        raise HTTPException(401, "unauthorized")
 
 
 def _fallback(applicant: str) -> str:
