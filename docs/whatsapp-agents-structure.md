@@ -1,6 +1,6 @@
 # WhatsApp agents: current structure and proposed structure
 
-Status: **limits approved; Phase 0 and Phase 0b built (2026-12-23), results in §4.4 and §4.5.** Parts 1 and 2 were measured
+Status: **limits approved; Phases 0, 0b, 1 and 2 built (2026-12-23), results in §4.4 to §4.6.** Parts 1 and 2 were measured
 at `7042e74`, before Phase 0.
 Revision 3 adds action security, action lifecycle, tracing, wider evals, session recovery, and
 latency and cost limits. The numbers marked *proposed* were approved on 2026-12-23.
@@ -643,9 +643,44 @@ two that fail are the known ones from §4.4. The backend answers a read in about
 - **It is not ready for a second worker or instance.** Sessions, the customer queue, and the closed and handed-off
   chats live in one process's memory. That is B3.
 - **The backend still accepts any action the agent sends** and can take the same "sí" twice. That is B1.
-- **Check 5 of §3.5** (a second action in the same turn) is not built: today the last one wins.
+- **Check 5 of §3.5** (a second action in the same turn) came in Phase 2 (§4.6).
 - `turn_timeout` and `model_call_limit` reach staff as the generic alert: the backend doesn't know those
   codes yet. The customer gets the usual fallback text.
+
+## 4.6 Fixes, Phase 1 and Phase 2: what was built
+
+**Fixes measured before cutting any text**
+
+| Problem | Before | Now |
+|---|---|---|
+| Asking for the CLABE alerted the staff | 2 of 3 | No false alert in the last runs. `_promises_a_person` ignores offers ("si necesitas que lo revisen, avísame"); real promises still alert |
+| "El QR es personal…" alerted the staff | 2 of 3 in one run | Same rule: only "**el** personal" is the staff |
+| "¿lavan tenis?" got a "no" | 2 of 3 | 10 of 10 right; a service that is nowhere is still refused, 10 of 10 |
+| **Empty reply** (not known before): when the model wrote only "¿Algo más? 1. Sí 2. No", the repair removed everything and the customer got silence | 14 of 1,160 turns | 0; an empty reply is now a critical failure in every scenario |
+
+**Phase 1.** The prompt is in `features/*.py` (one file per feature) and `conversation.py`. It was
+compared byte by byte with the previous text for company 1, company 1008, the campaign and
+registration: identical. The FAQ sentence was changed **before**, in its own commit.
+
+**Phase 2.** Tools, menu, number map, greeting list and allowed actions come from `FEATURES`. Same
+`promptHash`; the only thing that moved is that `get_available_slots` is declared right after
+`get_reservation_services`. Check 5 is a separate commit: the second action of a turn is refused and the
+customer is told it goes in their next message. A correction and `REQUEST_HUMAN` go through.
+
+**To add a feature now**: one file in `features/`, one line in `FEATURES`, one eval file. A test fails if the
+eval, the contract or the menu number is missing.
+
+Differences from §3.2 and §3.3, on purpose: `requires` waits for Phase 4; the shared context, format and
+handoff rules wait for Phase 3; `payments` and `faqs` are their own features.
+
+**Still open**
+
+- *"Pásame el QR de Pedro"*: the customer gets **their own** QR, sometimes with no explanation (3 of 10).
+  It never sends Pedro's. The prompt asks not to talk about the QR; fix in Phase 3.
+- *Invented price*: "cuesta $0 o no tenemos registrado el precio", 1 of 22, with no price in the data.
+  Watch it in the full run.
+- The baseline still has 3 runs per scenario (60 scenarios, 0 critical failures in 102 conversations).
+  The full one and the nightly run wait for `EVAL_GEMINI_API_KEY`. **Phase 3 should not start before it.**
 
 ---
 
@@ -656,6 +691,8 @@ needs its own ticket and owner. New tables and procedures go through the posgmo-
 the fields below are requirements for that PRD, not a schema.
 
 ## B1. Action gate in the backend (P0)
+
+Detailed spec, checked against the backend code: [whatsapp-b1-backend-spec.md](whatsapp-b1-backend-spec.md).
 
 1. **Permission**: capability allowed for that channel and company. Otherwise reject and log.
 2. **Validation**: the same contract as the agent, applied again on execution.

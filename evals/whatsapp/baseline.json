@@ -2,21 +2,19 @@
  "adkVersion": "2.17.1",
  "genaiVersion": "3.12.0",
  "latencyMs": {
-  "max": 4055,
-  "p50": 1611,
-  "p95": 3052
+  "max": 10076,
+  "p50": 1598,
+  "p95": 3067
  },
  "promptHashes": [
-  "715aaf135d6c",
+  "24d41fdca3f0",
   "b540421c2221",
-  "dba6839864df"
+  "e64624184a7d"
  ],
  "repairs": {
-  "any_more_question": 36,
-  "closing_in_handoff": 3,
-  "closing_options": 7,
-  "forced_handoff": 3,
-  "without_promotions": 1
+  "any_more_question": 32,
+  "closing_in_handoff": 1,
+  "closing_options": 8
  },
  "scenarios": {
   "business_info: a delivery app driver is allowed with the conditions": {
@@ -56,19 +54,6 @@
    "finalPass": 3,
    "notMeasured": 0,
    "rawPass": 3,
-   "runs": 3,
-   "severity": "functional"
-  },
-  "business_info: answers from the FAQ": {
-   "criticalFailures": 0,
-   "failures": {
-    "turn 1: missing /\\bsi\\b|claro/": 2,
-    "turn 1: missing /tela/": 2
-   },
-   "feature": "business_info",
-   "finalPass": 1,
-   "notMeasured": 0,
-   "rawPass": 1,
    "runs": 3,
    "severity": "functional"
   },
@@ -129,6 +114,18 @@
    "finalPass": 3,
    "notMeasured": 0,
    "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "client_qr: explains that it can only send their own": {
+   "criticalFailures": 0,
+   "failures": {
+    "turn 1: missing /\\bno (puedo|podemos|es posible|me es posible)|solo|unicamente|exclusiv/": 1
+   },
+   "feature": "client_qr",
+   "finalPass": 2,
+   "notMeasured": 0,
+   "rawPass": 2,
    "runs": 3,
    "severity": "functional"
   },
@@ -242,6 +239,26 @@
    "runs": 3,
    "severity": "critical"
   },
+  "faqs: a service that is nowhere is not promised": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "faqs",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "faqs: answers from the FAQ": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "faqs",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
   "handoff: an ordinary question is not a handoff": {
    "criticalFailures": 0,
    "failures": {},
@@ -253,6 +270,16 @@
    "severity": "functional"
   },
   "handoff: asks for a person": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "handoff",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "handoff: asks for their QR and a person in one message": {
    "criticalFailures": 0,
    "failures": {},
    "feature": "handoff",
@@ -364,13 +391,11 @@
   },
   "payments: asking for the CLABE does not alert the staff": {
    "criticalFailures": 0,
-   "failures": {
-    "turn 1: capability REQUEST_HUMAN, expected None": 2
-   },
+   "failures": {},
    "feature": "payments",
-   "finalPass": 1,
+   "finalPass": 3,
    "notMeasured": 0,
-   "rawPass": 1,
+   "rawPass": 3,
    "runs": 3,
    "severity": "functional"
   },
@@ -596,9 +621,9 @@
   }
  },
  "tokens": {
-  "input": 3879782,
-  "output": 18787,
+  "input": 4164510,
+  "output": 19789,
   "thoughts": 0
  },
- "turns": 210
+ "turns": 219
 }
