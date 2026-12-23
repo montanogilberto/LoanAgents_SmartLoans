@@ -715,8 +715,8 @@ Detailed spec, checked against the backend code: [whatsapp-b1-backend-spec.md](w
 3. **Take the pending action in one step**: read and clear in a single operation, so only one of two
    simultaneous "sí" receives it.
 4. **One effect**: a unique key per action that reaches the business procedure. The reservation and the
-   action's `executed` state are committed in the same transaction, so a crash in between can't cause a
-   second booking.
+   action's `executed` state are committed in the same transaction, which first locks the action and checks
+   its token. What goes out (WhatsApp, push) is saved in an outbox and sent after the commit.
 5. **Receive once**: remember Meta's message id in shared storage, not in process memory.
 
 Steps 3–5 matter even with one instance: webhooks run in the background and two can overlap.
@@ -763,15 +763,18 @@ the change.
 | Case | Actions | Becomes |
 |---|---|---|
 | The change and the state share a transaction | `CREATE_RESERVATION`, `REGISTER_CLIENT`, and `RECORD_*` once they take the key | `failed`: if it had been done, it would already say `executed` |
-| It has an effect outside the database | `SEND_CLIENT_QR`, `REQUEST_HUMAN` (push) | `unknown`, unless the provider's message id was saved |
+| It has an effect outside the database | `SEND_CLIENT_QR`, `REQUEST_HUMAN` (push) | The action is `executed` when its send is saved in the outbox (B1). The **send** is what can stay `unknown`, unless the provider's id was saved |
+| Its procedure can't take the key and the token yet | Any future action in that situation | The **action** stays `unknown` |
 
-- **Never started, still running or finished without saving** can't be told apart from outside. The first kind of
-  action makes the difference irrelevant; the second one is what `unknown` is for.
+- **Never started, still running or finished without saving** can't be told apart from outside. The shared
+  transaction makes the difference irrelevant; `unknown` is for what it doesn't cover: sends, and procedures without the key.
 - **Who resolves `unknown`**: the business's staff, from an alert in the POS with the chat and the action. Who did it
   and when is saved.
-- **An old process can't overwrite the result**: every write requires its `executionToken` and `status =
-  'executing'`. With 0 rows changed it stops, and undoes its transaction if it has one.
-- `REQUEST_HUMAN` in `unknown` is treated as **not delivered**, and the alert itself reaches the staff: two alerts are
+- **An old process can't overwrite the result**: the transaction locks the action and checks `status = 'executing'` and
+  its `executionToken` **before** the business change. If they don't match, it writes nothing.
+- **SQL and the outside are two mechanisms.** Inside: transaction, token and unique key. Outside: outbox, the
+  provider's identifier when there is one, and reconciliation. No transaction covers a message to Meta.
+- A `REQUEST_HUMAN` whose send is `unknown` is treated as **not delivered**, and the alert itself reaches the staff: two alerts are
   better than a customer nobody answers.
 
 There is no separate `confirmed` state: the "sí" and the start of the execution are the same step, so
