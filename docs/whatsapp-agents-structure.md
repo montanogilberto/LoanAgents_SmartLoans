@@ -435,6 +435,21 @@ Each phase can ship alone, and you can stop after any of them.
 | **P2** | Phases 3 and 5, **B3**, backend side of the trace |
 | **P3** | Phase 4, **B4** |
 
+**Order of work, reviewed on 2026-12-23**
+
+| # | Work | Condition |
+|---|---|---|
+| 1 | B1, action gate in the backend | Now. Change 1 needs no database |
+| 2 | Full eval with `EVAL_GEMINI_API_KEY` | Before Phase 3 |
+| 3 | Phase 3, remove duplicates | With the full baseline |
+| 4 | B2, action lifecycle | Alongside Phase 3, after B1. The contract is agreed in both repos first |
+| 5 | Phase 5, reply cleanup | After Phase 3 |
+| 6 | B3, shared conversations | Before a second worker |
+| 7 | Phase 4, load only what applies | When there is a reliable source of flags |
+| 8 | B4, campaign data | Before a second campaign or company |
+
+B2 and Phase 3 can run at the same time, but not in the same release: if an eval drops, the cause must be clear.
+
 B3 becomes P0 the day a second worker is needed. The basic trace is P0, not P2: without it, the
 baseline can't separate model time from tool time.
 
@@ -629,6 +644,7 @@ The prompts are identical (same hashes) and the model sees exactly the same tool
 | Allowed actions per agent and company (gate 1, checks 1–4) | `make_propose_action(allowed_for)`. Anything else is refused before the model believes it worked, and logged | `tools/pending_actions.py`, each `agent.py` |
 | Read tools off the event loop, 5 s | `read_tool` replaces `never_raise` in the chat agents: own threads, and the HTTP request has the same limit. Voice and POS agents keep 15 s | `tools/safe_tool.py` |
 | Whole turn, 25 s | 503 with `turn_timeout`. The chat goes back to how it was before that message | `modules/whatsapp_conversation.py` |
+| Late reads | A thread can't be stopped from outside, so: one deadline for all the requests of a read; only reads that write nothing run in threads (a test lists them); at most 32 threads, and waiting reads are dropped at their limit; a late result changes neither the chat nor the reply | `tools/backend_api.py`, `tools/safe_tool.py` |
 | 8 model calls per turn | 503 with `model_call_limit`; the chat also goes back | Same |
 | Retry of an empty reply | Only with 5 s or more left | Same |
 | One turn at a time per customer, in order | The queue `whatsapp_reference` already had, now shared. The wait counts toward the 25 s | `modules/sessions.py` |
@@ -698,7 +714,9 @@ Detailed spec, checked against the backend code: [whatsapp-b1-backend-spec.md](w
 2. **Validation**: the same contract as the agent, applied again on execution.
 3. **Take the pending action in one step**: read and clear in a single operation, so only one of two
    simultaneous "sí" receives it.
-4. **Run once**: a unique key per action. Repeating it returns the first result.
+4. **One effect**: a unique key per action that reaches the business procedure. The reservation and the
+   action's `executed` state are committed in the same transaction, so a crash in between can't cause a
+   second booking.
 5. **Receive once**: remember Meta's message id in shared storage, not in process memory.
 
 Steps 3–5 matter even with one instance: webhooks run in the background and two can overlap.
@@ -714,8 +732,8 @@ Steps 3–5 matter even with one instance: webhooks run in the background and tw
 | `conversation`, `turnId` | Where it came from |
 
 ```
-proposed ─┬─ no confirmation needed ─────────────→ executing → executed │ failed
-          └─ awaiting_confirmation ─┬─ "sí" ─────→ executing → executed │ failed
+proposed ─┬─ no confirmation needed ─────────────→ executing → executed │ failed │ unknown
+          └─ awaiting_confirmation ─┬─ "sí" ─────→ executing → executed │ failed │ unknown
                                     ├─ "no" ─────→ cancelled
                                     ├─ replaced ─→ superseded
                                     └─ 10 min ───→ expired
@@ -734,10 +752,27 @@ the change.
 | State | Rule |
 |---|---|
 | `awaiting_confirmation` | The only one that can expire. The time is checked when the "sí" arrives, with the database clock |
-| `executing` | Taken by one process, in one step (B1). It doesn't expire: if it is still there after 2 minutes, it is marked for a person to review and is **not** repeated automatically, because it may have been done |
+| `executing` | Taken by one process, in one step, with an `executionToken` (B1). After 2 minutes it is closed, and how depends on the kind of action (table below) |
+| `unknown` | It may have been done and there is no way to know. **Never repeated automatically.** A person decides: `executed` or `failed` |
 | `executed` | Final. A repeated "sí" returns the same result, for example the same folio |
 | `failed` | Final. It keeps an error code. The customer is told it was not done; trying again creates a new action |
 | `cancelled`, `expired`, `superseded` | Final. A late "sí" goes to the agent, which checks availability and proposes again |
+
+**`executing` for more than 2 minutes**
+
+| Case | Actions | Becomes |
+|---|---|---|
+| The change and the state share a transaction | `CREATE_RESERVATION`, `REGISTER_CLIENT`, and `RECORD_*` once they take the key | `failed`: if it had been done, it would already say `executed` |
+| It has an effect outside the database | `SEND_CLIENT_QR`, `REQUEST_HUMAN` (push) | `unknown`, unless the provider's message id was saved |
+
+- **Never started, still running or finished without saving** can't be told apart from outside. The first kind of
+  action makes the difference irrelevant; the second one is what `unknown` is for.
+- **Who resolves `unknown`**: the business's staff, from an alert in the POS with the chat and the action. Who did it
+  and when is saved.
+- **An old process can't overwrite the result**: every write requires its `executionToken` and `status =
+  'executing'`. With 0 rows changed it stops, and undoes its transaction if it has one.
+- `REQUEST_HUMAN` in `unknown` is treated as **not delivered**, and the alert itself reaches the staff: two alerts are
+  better than a customer nobody answers.
 
 There is no separate `confirmed` state: the "sí" and the start of the execution are the same step, so
 there is no moment in which something is confirmed and nobody is executing it.
@@ -749,26 +784,53 @@ Order of release, so neither repo breaks: (1) the backend accepts `pendingAction
 accepts `pendingAction`; (2) the agent sends both; (3) once traces show nobody uses the old one, it
 is removed.
 
-## B3. Sessions that survive and are shared (P2; **mandatory before a second worker**)
+## B3. Shared conversations (P2; **mandatory before a second worker**)
 
-- **What moves**: the ADK history, the closed / handed-off sets and the 6 h expiry. Moving only the
-  sets isn't enough.
-- **Where**: Redis, or an endpoint in the backend. ADK's database session service would connect this
-  repo to a database, which CLAUDE.md §1 forbids. `modules/sessions.py` is already the only place to
-  change it.
-- **Recovery**: after a restart, the chat continues with its history. If the storage fails, answer
-  without history and log it; don't stay silent.
-- **Concurrency**: one turn at a time per conversation, with a lock that expires by itself (longer
-  than the 25 s turn). A worker that lost its lock must not save. A second message waits, and
-  messages are answered in order.
+Sharing the history isn't enough. All of this moves together:
+
+| What | Today | Shared |
+|---|---|---|
+| ADK history and its 6 h expiry | Memory of one process | Shared storage |
+| Closed and handed-off chats | Two sets in memory | Same storage, same expiry |
+| Message queue | `_one_at_a_time`: requests waiting in memory | One queue per conversation, outside the process |
+| Order | Order of arrival at the process | A sequence number given when the webhook is received (B1's table). A message is processed when the previous one ended or expired |
+| Lock per conversation | `asyncio.Lock` | A lock that expires by itself, longer than the 25 s turn |
+| Protection from a late worker | Not needed | Each lock gives an increasing number; the storage **rejects** a save with a lower one. Checking before saving isn't enough |
+
+- **The backend should own the queue**: it receives the webhook and sends the reply. If the agent queued on its own,
+  the wait would use up the 30 s the backend gives it.
+- **Where**: Redis (not used today in either repo) or an endpoint in the backend. ADK's database session service would
+  connect this repo to a database, which CLAUDE.md §1 forbids.
+- **If the storage fails**: with one worker, answer without history and log it. With two or more, don't process without
+  the lock: retry, and alert the staff if it doesn't come back.
 - **Personal data**: the history has names and messages. It needs expiry and restricted access.
-- **Done when**: with two workers, restarting one mid-chat loses nothing, and two simultaneous
-  messages give two replies in order.
+- **Done when**, with two workers: restarting one mid-chat loses nothing; 5 messages sent at once are answered in
+  order; a worker paused past its lock can't save; a handed-off chat is still handed off in the other worker.
 
-With a single worker, every restart or deploy already loses open chats. The worker count isn't
-defined in this repo: check it in Azure.
+With a single worker, every restart or deploy already loses open chats. **Don't enable a second worker or
+instance before all of the above**: check the current count in Azure.
 
 ## B4. Campaign data out of the code (P3)
 
 Company, URL, pickup times, share and dates come from the backend, managed from the POS. Mandatory
 before a second campaign or a second company.
+
+## Tracing across both repos
+
+| Data | Agent | Backend | Missing |
+|---|---|---|---|
+| `turnId` | In the trace and in the response | Receives it; doesn't save it | Save it in `integrationLogs` and in `whatsappActions` |
+| `actionId` | Doesn't know it | Creates it (B1) | Log it with `turnId`, the status and the milliseconds; never the payload |
+| Latency, tokens, cached tokens, repairs, errors | In the trace | Total time in `integrationLogs` | Join them by `turnId` |
+| Final result | Only what it proposed | `status` in `whatsappActions` | One query from `turnId` to `executed` / `failed` / `unknown` |
+
+## Cost: what is measured
+
+The main measure is **cost per conversation, together with quality**, not the size of the prompt. The −30% of §3.8
+is a goal, not an obligation: a rule that protects something stays, even if the goal isn't reached.
+
+- **Cost per conversation**: the sum of its turns' tokens by `conversationRef`, with cached input, normal input and output
+  counted separately because they cost differently. In production it needs `WORKER_KEY`, which creates that reference.
+- A cut is accepted if the cost per conversation drops **and** the thresholds of §4.1 hold. A shorter prompt that
+  causes more turns or more calls is not a saving.
+- Order: instructions, model calls per turn, tool declarations. The context JSON (3%) is left alone.
