@@ -11,8 +11,8 @@ from google.adk.tools import FunctionTool
 from agents.whatsapp_registration.prompt import INSTRUCTION
 from tools.backend_api import get_my_registration
 from tools.model_errors import gemini_with_retry
-from tools.pending_actions import propose_action
-from tools.safe_tool import never_raise
+from tools.pending_actions import make_propose_action
+from tools.safe_tool import read_tool
 
 def make_registration_agent(parent_name: str = "whatsapp_reservations_agent") -> Agent:
     """A fresh instance: an ADK agent can have only one parent, and both the
@@ -29,8 +29,8 @@ def make_registration_agent(parent_name: str = "whatsapp_reservations_agent") ->
         # Hands anything else back to whichever agent it was transferred from.
         instruction=INSTRUCTION.replace("<<PARENT>>", parent_name),
         tools=[
-            FunctionTool(func=never_raise(get_my_registration)),
-            FunctionTool(func=propose_action),
+            FunctionTool(func=read_tool(get_my_registration)),
+            FunctionTool(func=make_propose_action(lambda _company_id: {"REGISTER_CLIENT"})),
         ],
         # Same key as the parent: the route reads the previous reply from it,
         # whichever of the two answered.

@@ -11,10 +11,19 @@ just never got the chance.
 
 Only for READ tools: a write must surface its error, not be retried or hidden.
 """
+import asyncio
 import functools
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+
+from tools.backend_api import request_timeout
 
 logger = logging.getLogger(__name__)
+
+READ_SECONDS = 5.0
+# Its own threads: a slow backend must not take the ones the rest of the app uses.
+_POOL = ThreadPoolExecutor(max_workers=32, thread_name_prefix="read-tool")
 
 UNAVAILABLE = {
     "status": "unavailable",
@@ -32,5 +41,28 @@ def never_raise(func):
             return func(*args, **kwargs)
         except Exception as e:  # noqa: BLE001 — any failure of a read tool is reported, never raised
             logger.warning("[tool] %s failed: %s: %s", func.__name__, type(e).__name__, str(e)[:200])
+            return dict(UNAVAILABLE)
+    return wrapper
+
+
+async def run_bounded(func, *args, **kwargs):
+    """A blocking read, in a thread and with a time limit. ADK runs sync tools on the event
+    loop, so without this one slow backend call freezes every open chat."""
+    context = copy_context()
+    context.run(request_timeout.set, READ_SECONDS)   # the thread ends too, not only our wait
+    call = functools.partial(context.run, func, *args, **kwargs)
+    return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_POOL, call), READ_SECONDS)
+
+
+def read_tool(func):
+    """never_raise for the chat agents: also off the event loop, and "unavailable" after READ_SECONDS."""
+    safe = never_raise(func)
+
+    @functools.wraps(func)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await run_bounded(safe, *args, **kwargs)
+        except TimeoutError:
+            logger.warning("[tool] %s took more than %s s", func.__name__, READ_SECONDS)
             return dict(UNAVAILABLE)
     return wrapper

@@ -361,8 +361,8 @@ def test_read_tools_never_crash_the_turn(monkeypatch):
         raise httpx.ReadTimeout("The read operation timed out")
     monkeypatch.setattr(api, "_post", boom)
     tools = {t.func.__name__: t.func for t in agent.tools if hasattr(t, "func")}
-    assert tools["get_reservation_services"](1)["status"] == "unavailable"
-    assert tools["get_available_slots"](1, "2026-11-03", 5)["status"] == "unavailable"
+    assert asyncio.run(tools["get_reservation_services"](1))["status"] == "unavailable"
+    assert asyncio.run(tools["get_available_slots"](1, "2026-11-03", 5))["status"] == "unavailable"
 
 
 def test_wrapped_tools_keep_their_declaration():

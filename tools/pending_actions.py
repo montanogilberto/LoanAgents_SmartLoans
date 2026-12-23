@@ -27,10 +27,17 @@ later, after they've already confirmed, as a backend error.
 """
 from __future__ import annotations
 
+import functools
+import logging
+from collections.abc import Callable, Collection
+
 from google.adk.tools import ToolContext
 
 from retrieval.contracts import CONTRACTS
 from tools.operational_notices import blocking_notice, fetch_active_notices
+from tools.safe_tool import run_bounded
+
+logger = logging.getLogger(__name__)
 
 
 def propose_action(capability: str, fields: dict, confirmation_summary: str, tool_context: ToolContext) -> dict:
@@ -52,23 +59,63 @@ def propose_action(capability: str, fields: dict, confirmation_summary: str, too
         do NOT tell the user it was proposed; ask them for a corrected value
         for whichever field the error names, then call this tool again.
     """
-    contract = CONTRACTS.get(capability)
-    if contract is not None:
-        errors = contract.validate(fields)
-        if errors:
-            return {"proposed": False, "errors": errors}
+    errors = _contract_errors(capability, fields)
+    if not errors and _needs_notices(capability, tool_context):
+        errors = _notice_errors(fields, fetch_active_notices(*_channel(tool_context)))
+    return _record(capability, fields, confirmation_summary, errors, tool_context)
 
-    if capability == "CREATE_RESERVATION" and tool_context.state.get("wa_company_id"):
-        # An operational notice (e.g. closed today for lack of water) forbids booking
-        # that day — enforced here, not only in the prompt. Unknown notices (backend
-        # down) fail open: the regular schedule still applies.
-        notices = fetch_active_notices(tool_context.state.get("wa_company_id"), tool_context.state.get("wa_branch_id"))
-        blocked = blocking_notice(notices, str(fields.get("reservationDate") or ""), str(fields.get("timeSlot") or "") or None)
-        if blocked:
+
+def make_propose_action(allowed_for: Callable[[int | None], Collection[str]]):
+    """propose_action for one chat agent: refuses, before the model is told it worked, any
+    capability not in allowed_for(company_id). The company comes from the channel, never from
+    the model. Without this the agent could "propose" something the backend ignores, and tell
+    the customer it was done."""
+    @functools.wraps(propose_action)   # ADK declares it to the model exactly like propose_action
+    async def gated(capability, fields, confirmation_summary, tool_context):
+        company_id, _ = _channel(tool_context)
+        if capability not in allowed_for(company_id):
+            logger.warning("[propose_action] refused | company=%s capability=%s", company_id,
+                           capability if capability in CONTRACTS else "unknown")
             return {"proposed": False, "errors": [
-                "No se puede reservar en esa fecha/hora por un aviso del negocio: "
-                f"{blocked.get('customerMessage')} Ofrece otro día que no esté afectado."]}
+                "Esa acción no está disponible en este chat: no se hizo ni se va a hacer. "
+                "No le digas al cliente que quedó registrada."]}
+        errors = _contract_errors(capability, fields)
+        if not errors and _needs_notices(capability, tool_context):
+            try:
+                notices = await run_bounded(fetch_active_notices, *_channel(tool_context))
+            except TimeoutError:
+                notices = None   # fails open, like any other failure to read them
+            errors = _notice_errors(fields, notices)
+        return _record(capability, fields, confirmation_summary, errors, tool_context)
+    return gated
 
+
+def _channel(tool_context) -> tuple:
+    return tool_context.state.get("wa_company_id"), tool_context.state.get("wa_branch_id")
+
+
+def _contract_errors(capability: str, fields: dict) -> list[str]:
+    contract = CONTRACTS.get(capability)
+    return contract.validate(fields) if contract is not None else []
+
+
+def _needs_notices(capability: str, tool_context) -> bool:
+    return capability == "CREATE_RESERVATION" and bool(tool_context.state.get("wa_company_id"))
+
+
+def _notice_errors(fields: dict, notices: list[dict] | None) -> list[str]:
+    """An operational notice (e.g. closed today for lack of water) forbids booking that day —
+    enforced here, not only in the prompt. Unknown notices (backend down) fail open: the
+    regular schedule still applies."""
+    blocked = blocking_notice(notices, str(fields.get("reservationDate") or ""), str(fields.get("timeSlot") or "") or None)
+    return [] if not blocked else [
+        "No se puede reservar en esa fecha/hora por un aviso del negocio: "
+        f"{blocked.get('customerMessage')} Ofrece otro día que no esté afectado."]
+
+
+def _record(capability: str, fields: dict, confirmation_summary: str, errors: list[str], tool_context) -> dict:
+    if errors:
+        return {"proposed": False, "errors": errors}
     tool_context.state["pending_action"] = {
         "capability": capability,
         "fields": fields,

@@ -11,15 +11,20 @@ soon as the service is known) and businesses offering space
 from google.adk.agents import Agent
 from google.adk.tools import FunctionTool
 
-from agents.whatsapp_campaign.prompt import INSTRUCTION
+from agents.whatsapp_campaign.prompt import INSTRUCTION, runs_campaign
 from agents.whatsapp_registration import make_registration_agent
 from agents.whatsapp_reservations.agent import _use_trusted_ids
 from tools.backend_api import (
     get_business_info, get_faqs, get_promotions, get_opening_hours, get_reservation_services,
 )
 from tools.model_errors import gemini_with_retry
-from tools.pending_actions import propose_action
-from tools.safe_tool import never_raise
+from tools.pending_actions import make_propose_action
+from tools.safe_tool import read_tool
+
+
+def _actions(company_id) -> set[str]:
+    return {"REQUEST_HUMAN"} | ({"RECORD_DEMAND_SIGNAL", "RECORD_LOCATION_HOST"} if runs_campaign(company_id) else set())
+
 
 whatsapp_campaign_agent = Agent(
     name="whatsapp_campaign_agent",
@@ -32,12 +37,12 @@ whatsapp_campaign_agent = Agent(
     model=gemini_with_retry("gemini-2.5-flash"),
     instruction=INSTRUCTION,
     tools=[
-        FunctionTool(func=never_raise(get_business_info)),
-        FunctionTool(func=never_raise(get_opening_hours)),
-        FunctionTool(func=never_raise(get_reservation_services)),
-        FunctionTool(func=never_raise(get_promotions)),
-        FunctionTool(func=never_raise(get_faqs)),
-        FunctionTool(func=propose_action),
+        FunctionTool(func=read_tool(get_business_info)),
+        FunctionTool(func=read_tool(get_opening_hours)),
+        FunctionTool(func=read_tool(get_reservation_services)),
+        FunctionTool(func=read_tool(get_promotions)),
+        FunctionTool(func=read_tool(get_faqs)),
+        FunctionTool(func=make_propose_action(_actions)),
     ],
     before_tool_callback=_use_trusted_ids,
     # Same key as the company agent: both answer the same chat, and the route

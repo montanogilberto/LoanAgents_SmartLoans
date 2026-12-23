@@ -4,6 +4,7 @@ the database or imports backend Python modules directly, per the
 independent-repo/API-only architecture.
 """
 import json
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -13,6 +14,8 @@ from google.adk.tools import ToolContext
 from config.settings import SMARTLOANS_BACKEND_URL, WORKER_KEY
 
 _TIMEOUT = 15.0
+# A shorter limit for the calls made in this context (tools/safe_tool.py run_bounded).
+request_timeout: ContextVar[float] = ContextVar("backend_request_timeout", default=_TIMEOUT)
 
 # UTC-7, no DST -- same convention as POSVending's
 # src/utils/format.ts::toHermosilloDate, kept in sync deliberately so
@@ -32,13 +35,13 @@ def _headers() -> dict:
 
 
 def _post(path: str, body: dict) -> dict:
-    resp = httpx.post(f"{SMARTLOANS_BACKEND_URL}{path}", json=body, headers=_headers(), timeout=_TIMEOUT)
+    resp = httpx.post(f"{SMARTLOANS_BACKEND_URL}{path}", json=body, headers=_headers(), timeout=request_timeout.get())
     resp.raise_for_status()
     return resp.json()
 
 
 def _get(path: str) -> dict:
-    resp = httpx.get(f"{SMARTLOANS_BACKEND_URL}{path}", headers=_headers(), timeout=_TIMEOUT)
+    resp = httpx.get(f"{SMARTLOANS_BACKEND_URL}{path}", headers=_headers(), timeout=request_timeout.get())
     resp.raise_for_status()
     return resp.json()
 
