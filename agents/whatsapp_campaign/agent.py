@@ -15,7 +15,7 @@ from agents.whatsapp_campaign.prompt import INSTRUCTION
 from agents.whatsapp_registration import make_registration_agent
 from agents.whatsapp_reservations.agent import _use_trusted_ids
 from tools.backend_api import (
-    get_business_info, get_faqs, get_promotions, get_reservation_hours, get_reservation_services,
+    get_business_info, get_faqs, get_promotions, get_opening_hours, get_reservation_services,
 )
 from tools.model_errors import gemini_with_retry
 from tools.pending_actions import propose_action
@@ -33,7 +33,7 @@ whatsapp_campaign_agent = Agent(
     instruction=INSTRUCTION,
     tools=[
         FunctionTool(func=never_raise(get_business_info)),
-        FunctionTool(func=never_raise(get_reservation_hours)),
+        FunctionTool(func=never_raise(get_opening_hours)),
         FunctionTool(func=never_raise(get_reservation_services)),
         FunctionTool(func=never_raise(get_promotions)),
         FunctionTool(func=never_raise(get_faqs)),

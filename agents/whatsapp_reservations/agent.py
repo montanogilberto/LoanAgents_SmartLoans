@@ -8,7 +8,7 @@ from agents.whatsapp_registration import whatsapp_registration_agent
 from agents.whatsapp_reservations.prompt import build_instruction
 from tools.backend_api import (
     get_available_slots, get_business_info, get_faqs, get_machine_availability, get_my_reward_points,
-    get_promotions, get_reservation_hours, get_reservation_services,
+    get_promotions, get_opening_hours, get_reservation_services,
 )
 from tools.operational_notices import fetch_active_notices, filter_slots
 from tools.model_errors import gemini_with_retry
@@ -57,7 +57,7 @@ whatsapp_reservations_agent = Agent(
     # (tools/safe_tool.py). propose_action reports its own validation errors.
     tools=[
         FunctionTool(func=never_raise(get_reservation_services)),
-        FunctionTool(func=never_raise(get_reservation_hours)),
+        FunctionTool(func=never_raise(get_opening_hours)),
         FunctionTool(func=never_raise(get_available_slots)),
         FunctionTool(func=never_raise(get_promotions)),
         FunctionTool(func=never_raise(get_business_info)),

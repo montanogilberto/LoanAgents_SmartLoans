@@ -25,7 +25,7 @@ def test_whatsapp_reservations_agent_importable():
 def test_whatsapp_reservations_agent_has_expected_tools():
     from agents.whatsapp_reservations.agent import whatsapp_reservations_agent
     tool_names = {t.func.__name__ for t in whatsapp_reservations_agent.tools if hasattr(t, "func")}
-    assert tool_names == {"get_reservation_services", "get_reservation_hours",
+    assert tool_names == {"get_reservation_services", "get_opening_hours",
                           "get_available_slots", "get_promotions", "get_business_info",
                           "get_faqs", "get_my_reward_points", "get_machine_availability",
                           "propose_action"}
