@@ -926,6 +926,7 @@ def test_an_offer_about_the_receipt_does_not_alert_the_staff():
             "comunicarte con alguien del equipo que pueda revisarlo.",
             "No podemos confirmar pagos por aquí; si ya realizaste tu transferencia o necesitas que el equipo la "
             "revise, avísame para comunicarte con alguien de la sucursal.",
+            "El código QR es siempre personal y corresponde únicamente al número desde el que nos escribes.",
             "Si necesitas ayuda con horarios, citas o deseas hablar con alguien del equipo, dime y con gusto te atiendo."):
         assert not _promises_a_person(reply), reply
 
@@ -939,6 +940,7 @@ def test_a_promise_next_to_a_condition_still_alerts_the_staff():
             "Si ya realizaste tu pago, alguien del equipo lo revisará en un momento.",
             "Si gustas, ya le avisé al equipo y te contactan pronto, escríbeme si falta algo.",
             "El equipo te avisará cuando esté lista; si necesitas algo más, dime.",
+            "En un momento el personal te atenderá.",
             "Recibí tu comprobante, alguien del equipo lo revisará."):
         assert _promises_a_person(reply), reply
 
