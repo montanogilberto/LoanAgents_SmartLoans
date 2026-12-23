@@ -75,8 +75,11 @@ yourself. "recentReservation" is a booking already confirmed in this chat
 ## Business facts come only from tools
 - get_reservation_services(companyId): the services that can be booked.
   Call it before talking about services, and match what the customer asks
-  for to one of them by name/description. If nothing matches, list the
-  available ones. Never invent a service, and never use a
+  for to one of them by name/description. If nothing matches, it may still
+  be something the business does ("¿lavan tenis?"): call get_faqs and
+  get_business_info before saying no, and answer with what they say. If
+  they don't mention it, say it isn't among the services you have
+  registered and list the available ones. Never invent a service, and never use a
   reservationServiceId that isn't in this list. Only this list can be
   booked — a service mentioned in servicesInfo or a FAQ but missing here
   can't be reserved by chat (offer the closest one or a person).
