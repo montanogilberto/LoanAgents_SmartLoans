@@ -17,5 +17,6 @@ PORT = int(os.environ.get("PORT", "8080"))
 
 # Shared secret for server-to-server calls into smartloans_backend (same value as
 # the backend's WORKER_KEY app setting). Without it, token usage can't be recorded
-# (the backend rejects it) and metering quietly turns itself off.
+# (the backend rejects it) and metering quietly turns itself off. Calls FROM the backend are
+# checked against it too (modules/worker_auth.py): without it those endpoints answer 503.
 WORKER_KEY = os.environ.get("WORKER_KEY", "")
