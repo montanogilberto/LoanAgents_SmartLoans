@@ -33,8 +33,10 @@
 ### Response (única forma que el backend lee)
 
 ```json
-{ "reply": "texto de la respuesta en español" }
+{ "reply": "texto de la respuesta en español", "videoId": 12 }
 ```
+
+- `videoId` (int o `null`): video de la Videoteca que acompaña la respuesta. Lo elige `modules/help_videos.py` en paralelo con la respuesta, solo entre los publicados para ese `speakerRole` (`POST /helpVideos`, acción `catalog`). Sin catálogo, con error o tras 8 s → `null`; nunca retrasa ni tumba la respuesta. El backend vuelve a validar el id antes de mostrarlo.
 
 - Cualquier status ≠ 2xx, timeout o JSON sin `reply` → el backend inserta el fallback *"Lo siento, no puedo responder en este momento…"*. Nunca dejes colgar la request: responde en <15s.
 - `reply` es texto plano (el chat no renderiza markdown complejo; viñetas con `•` y saltos de línea sí se ven bien). Máx ~1,200 caracteres por respuesta.

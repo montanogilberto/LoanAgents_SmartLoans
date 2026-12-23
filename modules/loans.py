@@ -1,10 +1,12 @@
 """Loans: chat negotiation/support, proposal analysis and contract (endpoints in routes_/loans.py),
 plus the rules decided in code, not by the model (traffic light)."""
+import asyncio
 import json
 import uuid
 
 from google.genai.types import Content, Part
 
+from modules import help_videos
 from modules.agent_runtime import (
     _analysis_runner, _contract_runner, _json_output, _negotiate_runner, _run_agent_once, _support_runner,
 )
@@ -60,6 +62,16 @@ def _traffic_light(credit_score: dict, available: dict, amount: float, requested
 
 
 async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
+    """The reply, plus the help video that goes with it when one fits."""
+    video = asyncio.create_task(help_videos.recommend(req.companyId, req.speakerRole, req.message))
+    try:
+        reply = await _reply(req)
+        return NegotiateResponse(reply=reply, videoId=await video)
+    finally:
+        video.cancel()  # no-op once done; a failed reply doesn't leave it running
+
+
+async def _reply(req: NegotiateRequest) -> str:
     user_id = f"conv-{req.conversationId}"
     is_support = bool(req.topic) or req.speakerRole == "lender"
 
@@ -81,7 +93,7 @@ async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
         reply = state.get("support_reply", "").strip()
         if not reply:
             reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
-        return NegotiateResponse(reply=reply)
+        return reply
 
     state = await _run_agent_once(
         _negotiate_runner, app_name="loan_agents", user_id=user_id, message=message,
@@ -98,7 +110,7 @@ async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
     reply = state.get("negotiation_reply", "").strip()
     if not reply:
         reply = "No pude generar una respuesta en este momento. Intenta de nuevo."
-    return NegotiateResponse(reply=reply)
+    return reply
 
 
 async def analyze_proposal(req: AnalyzeProposalRequest) -> AnalyzeProposalResponse:

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import main  # noqa: E402
 from modules import agent_runtime  # noqa: E402
+from modules import help_videos  # noqa: E402
 from modules import loans  # noqa: E402
 
 IMG = base64.b64encode(b"\x89PNG fake image bytes").decode()
@@ -59,6 +60,7 @@ def _no_backend(monkeypatch):
     for name in ("get_credit_score", "get_available_credit"):
         monkeypatch.setattr(loans, name, lambda *_: {})
     monkeypatch.setattr(loans, "get_client_loans", lambda *_: [])
+    monkeypatch.setattr(help_videos, "get_help_videos", lambda *_: [])
 
 
 def _sessions(app_name):

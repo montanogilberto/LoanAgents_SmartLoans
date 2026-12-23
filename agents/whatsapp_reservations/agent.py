@@ -11,6 +11,7 @@ from tools.backend_api import (
     get_promotions, get_reservation_hours, get_reservation_services,
 )
 from tools.operational_notices import fetch_active_notices, filter_slots
+from tools.model_errors import gemini_with_retry
 from tools.pending_actions import propose_action
 from tools.safe_tool import never_raise
 
@@ -49,7 +50,7 @@ whatsapp_reservations_agent = Agent(
         "the self-service laundry machines are free right now, and "
         "handing off to a person (REQUEST_HUMAN). Answers business facts only from tools."
     ),
-    model="gemini-2.5-flash",
+    model=gemini_with_retry("gemini-2.5-flash"),
     # The campaign block is added only for the companies running it (prompt.py).
     instruction=lambda ctx: build_instruction(ctx.state.get("wa_company_id")),
     # Read tools never crash the turn: a backend timeout becomes "unavailable" for the model

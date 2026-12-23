@@ -637,6 +637,16 @@ def test_an_offer_of_a_person_is_not_a_promise():
     assert _promises_a_person("Alguien de nuestro equipo se pondrá en contacto contigo.")
 
 
+def test_a_closure_notice_is_not_a_promise_of_a_person():
+    from modules.whatsapp_rules import _promises_a_person
+    assert not _promises_a_person("Hoy estamos realizando mantenimiento de equipos, por lo que no podremos atenderte.")
+    assert not _promises_a_person("Estamos dando mantenimiento al equipo, por lo que no podremos atenderte hoy.")
+    assert not _promises_a_person("Por mantenimiento, nuestro equipo no puede atenderte hoy.")
+    # A real promise next to the closure still counts.
+    assert _promises_a_person("Hoy no podremos atenderte. El equipo te contactará mañana.")
+    assert _promises_a_person("Hoy no podemos atenderte, pero alguien del equipo te escribirá.")
+
+
 def test_promotions_keep_the_first_purchase_condition(monkeypatch):
     import tools.backend_api as api
     rows = {"result": [{"promotions": [

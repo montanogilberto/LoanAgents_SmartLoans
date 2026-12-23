@@ -16,6 +16,8 @@ class NegotiateRequest(BaseModel):
 
 class NegotiateResponse(BaseModel):
     reply: str
+    # Help video to show under the reply (smartloans_backend helpVideoId); None = no video.
+    videoId: int | None = None
 
 
 class AnalyzeProposalRequest(BaseModel):

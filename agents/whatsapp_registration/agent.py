@@ -10,6 +10,7 @@ from google.adk.tools import FunctionTool
 
 from agents.whatsapp_registration.prompt import INSTRUCTION
 from tools.backend_api import get_my_registration
+from tools.model_errors import gemini_with_retry
 from tools.pending_actions import propose_action
 from tools.safe_tool import never_raise
 
@@ -24,7 +25,7 @@ def make_registration_agent(parent_name: str = "whatsapp_reservations_agent") ->
             "PROPOSES REGISTER_CLIENT; the backend creates it after their \"sí\". "
             "Use when the customer wants to register / darse de alta / crear su cuenta."
         ),
-        model="gemini-2.5-flash",
+        model=gemini_with_retry("gemini-2.5-flash"),
         # Hands anything else back to whichever agent it was transferred from.
         instruction=INSTRUCTION.replace("<<PARENT>>", parent_name),
         tools=[

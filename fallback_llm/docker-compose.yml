@@ -1,0 +1,21 @@
+# EXPERIMENT, not connected to any agent: IBM Granite (Apache 2.0) on Ollama as a Gemini backup.
+# Measured 2026-12-15 with the WhatsApp assistant's real prompt (~8.3k tokens), 16 CPU cores, no GPU:
+# 36 s to >170 s per reply (the backend gives up at 30 s), and it invented hours and prices
+# instead of calling the tools. Do not put it in front of customers as is.
+#   docker compose -f fallback_llm/docker-compose.yml up -d
+#   docker exec fallback-llm ollama pull granite4:micro
+services:
+  fallback-llm:
+    image: ollama/ollama:latest
+    container_name: fallback-llm
+    ports:
+      - "127.0.0.1:11434:11434"   # this machine only: Ollama has no authentication
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "16384"  # the default silently cuts our ~8k-token prompt
+      OLLAMA_KEEP_ALIVE: "-1"         # stay loaded: the first load is the slow part
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - fallback-llm-models:/root/.ollama
+    restart: unless-stopped
+volumes:
+  fallback-llm-models:

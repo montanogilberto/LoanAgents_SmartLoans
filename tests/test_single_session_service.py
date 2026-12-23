@@ -32,7 +32,7 @@ def test_every_runner_uses_the_shared_service():
     runners = [v for m in (agent_runtime, loan_collections, proof_documents, smart_score,
                            twilio_bridge, collections_bridge, aval_bridge)
                for v in vars(m).values() if isinstance(v, Runner)]
-    assert len(runners) == 26 + 1 + 4 + 1 + 3
+    assert len(runners) == 27 + 1 + 4 + 1 + 3
     assert all(r.session_service is _session_service for r in runners)
 
 

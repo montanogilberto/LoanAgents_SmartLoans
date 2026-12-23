@@ -223,6 +223,22 @@ def get_my_offers(client_id: int, company_id: int) -> list[dict]:
     return [o for o in offers if o.get("lenderId") == client_id]
 
 
+def get_help_videos(company_id: int, audience: str) -> list[dict]:
+    """The published help videos of the app for one audience (Videoteca catalog).
+
+    Args:
+        company_id: The company scoping the videos.
+        audience: "borrower" or "lender"; videos for everyone are included.
+
+    Returns:
+        [{"id", "title", "summary", "folder", "topics"}], never a link or a file path.
+    """
+    result = _post("/helpVideos", {"helpVideos": [{"action": "catalog", "companyId": company_id, "audience": audience}]})
+    rows = result.get("helpVideos") if isinstance(result, dict) else None
+    return [{"id": r["helpVideoId"], **{k: r.get(k) or "" for k in ("title", "summary", "folder", "topics")}}
+            for r in rows or [] if isinstance(r.get("helpVideoId"), int)]
+
+
 def get_client_contracts(client_id: int, company_id: int) -> list[dict]:
     """Fetches every digital contract where this client is the borrower or the
     lender (Contrato de Crédito P2P + Pagaré metadata).

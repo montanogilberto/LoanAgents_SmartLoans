@@ -16,6 +16,7 @@ from agents import (
     pos_rewards_support_agent, whatsapp_reservations_agent, product_extraction_agent,
     product_web_lookup_agent, whatsapp_topic_agent, whatsapp_insights_agent, whatsapp_campaign_agent,
     service_finder_agent, business_menu_agent, support_agent,
+    help_video_agent,
 )
 from metering import MeteredRunner
 from modules.sessions import (  # noqa: F401 — re-exported for the modules and tests that import them from here
@@ -62,6 +63,7 @@ def _json_output(state: dict, key: str) -> tuple[object, object]:
 
 _negotiate_runner = MeteredRunner(agent=orchestrator_agent, app_name="loan_agents", session_service=_session_service)
 _support_runner = MeteredRunner(agent=support_agent, app_name="loan_agents_support", session_service=_session_service)
+_help_video_runner = MeteredRunner(agent=help_video_agent, app_name="loan_agents_help_video", session_service=_session_service)
 _contract_runner = MeteredRunner(agent=contract_agent, app_name="loan_agents_contract", session_service=_session_service)
 _id_extraction_runner = MeteredRunner(agent=id_document_agent, app_name="loan_agents_id", session_service=_session_service)
 _face_validation_runner = MeteredRunner(agent=face_validation_agent, app_name="loan_agents_face", session_service=_session_service)
