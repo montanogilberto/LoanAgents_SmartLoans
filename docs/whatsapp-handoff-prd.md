@@ -1,6 +1,6 @@
 # PRD: handoff record (WhatsApp)
 
-**Status**: written on 2026-12-23, not built. It covers the part of B2 that can ship first:
+**Status**: decisions approved on 2026-12-23, not built. It covers the part of B2 that can ship first:
 [whatsapp-agents-structure.md](whatsapp-agents-structure.md), "Handoff: how we know someone received it".
 
 The input for the factory is three JSON files, one per table, in `Agent_POSGMO/posgmo-factory/tests/`. Fields, constraints
@@ -50,12 +50,15 @@ The SMS never includes the customer's name, phone or message.
 | Is that callback safe? | **Not today**: it doesn't check Twilio's signature and logs full phone numbers. Fixed in this change |
 | Agent failures | Out of scope: if the model goes down, there would be one SMS per chat. They keep today's push |
 
-## Decisions I made, to confirm in review
+## Decisions
+
+Approved by the owner on 2026-12-23, except the last two, which follow from the opening hours and from Meta's rules.
 
 - Asking again within 30 minutes of someone taking the case doesn't open another one.
 - At most 3 people per level receive the SMS.
 - A taken case with no activity closes by itself after 24 h.
 - After 180 days, the phone, name and reason are deleted; times and results are kept.
+- Agent failures don't open cases: if the model goes down, there would be one SMS per chat.
 - Outside opening hours the case is saved and shown, and the minutes start at the next opening.
 - After 24 h without a message from the customer, WhatsApp doesn't allow free text: the 15-minute message isn't sent.
 
@@ -93,7 +96,6 @@ It is measured per company: % taken before 5 minutes, median time until taken, a
 
 | What | For |
 |---|---|
-| Review of the decisions above | Starting to build |
 | Cellphone of each manager and admin in their POS user | Turning on the SMS |
 | Who receives the external monitor's alert, and by what channel | Turning on the SMS |
 | Approval of the production scripts, once they pass locally | Step 2 |
