@@ -1,8 +1,12 @@
 """Opening hours, and the notices that win over them."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
+from tools.backend_api import get_opening_hours
 
 FEATURE = Feature(
     key="opening_hours",
+    tools=(get_opening_hours,),
+    menu=MenuOption(2, "Horarios", "hours"),
+    greeting="horarios",
     summary="""opening hours""",
     facts="""- get_opening_hours(companyId): opening hours of each "weekday" (closed
   from breakStart to breakEnd when present; a missing day is closed). Use

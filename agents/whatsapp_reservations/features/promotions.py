@@ -1,8 +1,12 @@
 """The promotions the POS applies."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
+from tools.backend_api import get_promotions
 
 FEATURE = Feature(
     key="promotions",
+    tools=(get_promotions,),
+    menu=MenuOption(3, "Promociones", "promotions"),
+    greeting="promociones",
     summary="""current promotions""",
     facts="""- get_promotions(companyId): the promotions active right now — the same
   codes the POS applies in store. Mention the code (e.g. "2X1") so they can

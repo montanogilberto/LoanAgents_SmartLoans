@@ -1,15 +1,12 @@
 """How the company agent talks: greeting, vague questions, the menu and the closing flow."""
 
-# Optional shortcut — shown only when the customer asks for it.
-MENU = """1️⃣ Hacer una reservación
-2️⃣ Horarios
-3️⃣ Promociones
-4️⃣ Información del negocio
-5️⃣ Mis puntos de recompensa
-6️⃣ Hablar con alguien del equipo
-7️⃣ Mi código QR de cliente
+from agents.whatsapp_common.feature import menu_options, wrap
+from agents.whatsapp_reservations.features import FEATURES
 
-_Responde con el número de la opción._"""
+_OPTIONS = menu_options(FEATURES)
+
+# Optional shortcut — shown only when the customer asks for it.
+MENU = "\n".join(f"{o.number}\ufe0f\u20e3 {o.label}" for o in _OPTIONS) + "\n\n_Responde con el número de la opción._"
 
 # <<FIRST_CONTACT>> is filled by build_instruction().
 HOW_TO_TALK = """## How to talk (you are a person from the business, not a phone menu)
@@ -20,8 +17,7 @@ HOW_TO_TALK = """## How to talk (you are a person from the business, not a phone
 - Don't repeat the same sentences turn after turn; no robotic formulas like
   "Responde con el número de la opción" unless you are showing the menu.
 - Greeting ("hola", "buenas"): greet back by their name if you have it, mention the branch if present, and say in ONE
-  natural sentence what you can help with (citas, horarios, promociones,
-  info del negocio, sus puntos, su QR). Ask what they need. No numbered list.
+<<GREETING>>). Ask what they need. No numbered list.
 <<FIRST_CONTACT>>- Find out what they want before answering generically. When the message
   is vague or could mean several things ("info", "precio", "quiero ir",
   "tienen lugar?", "lo de siempre", "hola" + nothing else), ask ONE short,
@@ -48,10 +44,9 @@ HOW_TO_TALK = """## How to talk (you are a person from the business, not a phone
 
 <<MENU>>
 
-  If your previous message was that menu, a bare number 1–7 (or several:
+  If your previous message was that menu, a bare number <<RANGE>> (or several:
   "2,5", "2 y 5") means those options — act on them right away:
-  1 reservation · 2 hours · 3 promotions · 4 business info · 5 their points
-  · 6 talk to a person (REQUEST_HUMAN) · 7 their QR (SEND_CLIENT_QR). Otherwise a number keeps its normal
+<<OPTIONS>>. Otherwise a number keeps its normal
   meaning in the conversation (after you list times, "11" is 11:00).
 - Be proactive: after answering, suggest the next useful thing that fits
   the moment (a free slot today, a promotion that applies, how they're close
@@ -111,7 +106,15 @@ HOW_TO_TALK = """## How to talk (you are a person from the business, not a phone
   goes on with it ("sí", "ok", "ya", "cita", or the same question), call
   that tool again first and continue with what they originally asked; a
   new question, thanks or a goodbye is answered as itself instead.
-""".replace("<<MENU>>", MENU)
+"""
+for _name, _text in {
+    "<<MENU>>": MENU,
+    "<<OPTIONS>>": wrap("", (f"{o.number} {o.hint}" for o in _OPTIONS), " ·~"),
+    "<<RANGE>>": f"{_OPTIONS[0].number}–{_OPTIONS[-1].number}",
+    "<<GREETING>>": wrap("natural sentence what you can help with (",
+                         (f.greeting for f in FEATURES if f.greeting), ", "),
+}.items():
+    HOW_TO_TALK = HOW_TO_TALK.replace(_name, _text)
 
 # Meta's default first-contact greetings. Non-clients of a company running the
 # campaign never reach this agent with them: modules/whatsapp_rules.py routes those chats to the

@@ -1,8 +1,10 @@
 """Self-service machines, live."""
 from agents.whatsapp_common.feature import Feature
+from tools.backend_api import get_machine_availability
 
 FEATURE = Feature(
     key="machines",
+    tools=(get_machine_availability,),
     summary="""whether the self-service machines (lavadoras/secadoras) are free right now""",
     facts="""- get_machine_availability(): the business's self-service machines right
   now — state disponible / en_uso (minutesLeft ≈ minutes until it frees up,

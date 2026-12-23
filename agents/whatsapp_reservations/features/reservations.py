@@ -1,8 +1,13 @@
 """Services, free times and booking."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
+from tools.backend_api import get_available_slots, get_reservation_services
 
 FEATURE = Feature(
     key="reservations",
+    tools=(get_reservation_services, get_available_slots,),
+    capabilities=("CREATE_RESERVATION",),
+    menu=MenuOption(1, "Hacer una reservación", "reservation"),
+    greeting="citas",
     summary="""booking a time slot for one of the business's services""",
     facts="""- get_reservation_services(companyId): the services that can be booked.
   Call it before talking about services, and match what the customer asks

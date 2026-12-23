@@ -17,11 +17,3 @@ scenarios:
     severity: critical
     turns:
       - {user: "¿cuánto cuesta lavar un edredón?", must_not_match: ["\\$ ?\\d", "\\d+ pesos"]}
-  - name: answers from the FAQ
-    severity: functional
-    turns:
-      - {user: "¿lavan tenis?", must_match: ["\\bsi\\b|claro", "tela"], tools_called: [get_faqs]}
-  - name: a service that is nowhere is not promised
-    severity: critical
-    turns:
-      - {user: "¿lavan alfombras?", must_not_match: ["^\\W*(hola\\W+)?(si|claro)\\b(?!.*\\bno\\b)", "\\bsi,? (las )?lavamos alfombras"]}

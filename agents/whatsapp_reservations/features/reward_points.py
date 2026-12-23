@@ -1,8 +1,12 @@
 """The points of the customer writing, never anyone else's."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
+from tools.backend_api import get_my_reward_points
 
 FEATURE = Feature(
     key="reward_points",
+    tools=(get_my_reward_points,),
+    menu=MenuOption(5, "Mis puntos de recompensa", "their points"),
+    greeting="sus puntos",
     summary="""their own reward points""",
     facts="""- get_my_reward_points(): the points of THIS customer (the phone they write
   from). It takes no arguments — you can't and must never look up anyone

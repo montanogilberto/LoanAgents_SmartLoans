@@ -1,8 +1,12 @@
 """Address, map link, website and delivery apps."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
+from tools.backend_api import get_business_info
 
 FEATURE = Feature(
     key="business_info",
+    tools=(get_business_info,),
+    menu=MenuOption(4, "Información del negocio", "business info"),
+    greeting="info del negocio",
     summary="""general questions about the business (address, phone, payment methods,
   services, prices) and its FAQs""",
     facts="""- get_business_info(companyId, branchId): address (street, city,

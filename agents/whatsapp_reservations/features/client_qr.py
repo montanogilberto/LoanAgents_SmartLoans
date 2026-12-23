@@ -1,8 +1,11 @@
 """The customer's own QR."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
 
 FEATURE = Feature(
     key="client_qr",
+    capabilities=("SEND_CLIENT_QR",),
+    menu=MenuOption(7, "Mi código QR de cliente", "their QR (SEND_CLIENT_QR)"),
+    greeting="su QR",
     summary="""their own client QR code (to show at the register)""",
     section="""## Their client QR (propose_action SEND_CLIENT_QR)
 When the customer asks for their QR / código / "mi QR" / "el código para

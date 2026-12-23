@@ -1,8 +1,10 @@
 """Reaching a person from the team."""
-from agents.whatsapp_common.feature import Feature
+from agents.whatsapp_common.feature import Feature, MenuOption
 
 FEATURE = Feature(
     key="handoff",
+    capabilities=("REQUEST_HUMAN",),
+    menu=MenuOption(6, "Hablar con alguien del equipo", "talk to a person (REQUEST_HUMAN)"),
     summary="""reaching a person from the team""",
     section="""## Handing off to a person (propose_action REQUEST_HUMAN)
 Call propose_action(capability="REQUEST_HUMAN", fields={"reason": <short
