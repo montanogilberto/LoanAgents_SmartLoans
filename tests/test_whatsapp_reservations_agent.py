@@ -129,7 +129,8 @@ def test_send_client_qr_takes_no_fields():
 
 
 def test_menu_offers_the_qr_as_option_7():
-    from agents.whatsapp_reservations.prompt import INSTRUCTION, MENU
+    from agents.whatsapp_reservations.prompt import INSTRUCTION
+    from agents.whatsapp_reservations.conversation import MENU
     assert "7️⃣ Mi código QR de cliente" in MENU
     assert "6️⃣ Hablar con alguien del equipo" in MENU  # 6 still means a person
     assert "7 their QR (SEND_CLIENT_QR)" in INSTRUCTION

@@ -1,7 +1,7 @@
 """WhatsApp Campaign Agent — the location-validation campaign, split from the
 company agent (whatsapp_reservations) on 2026-11-12.
 
-main.py's route picks it for every message from someone who is NOT a client of
+modules/whatsapp_rules.py (_whatsapp_route) picks it for every message from someone who is NOT a client of
 a company running the campaign and writes about it (ad click, campaign words,
 or Meta's default greeting as the first message). Clients always get the
 company agent. It records every interested person (RECORD_DEMAND_SIGNAL, as
@@ -12,8 +12,8 @@ from google.adk.agents import Agent
 from google.adk.tools import FunctionTool
 
 from agents.whatsapp_campaign.prompt import INSTRUCTION, runs_campaign
+from agents.whatsapp_common.trusted_ids import _use_trusted_ids
 from agents.whatsapp_registration import make_registration_agent
-from agents.whatsapp_reservations.agent import _use_trusted_ids
 from tools.backend_api import (
     get_business_info, get_faqs, get_promotions, get_opening_hours, get_reservation_services,
 )

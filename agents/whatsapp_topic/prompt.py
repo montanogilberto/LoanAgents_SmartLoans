@@ -1,13 +1,13 @@
 # WhatsApp Topic Agent — system instruction.
 
 # The POS counts these values (smartloans_backend dbo.whatsappChatMessages.topic);
-# keep this tuple and the prompt list in sync. main.py drops anything else.
+# keep this tuple and the prompt list in sync. modules/whatsapp_classifier.py drops anything else.
 TOPICS = (
     "precios", "horarios", "ubicacion", "servicios", "reservacion", "estado_pedido",
     "entrega_domicilio", "pagos", "puntos_promociones", "queja", "saludo",
     "confirmacion", "baja_alta", "otro",
 )
-# How the customer took the business's previous reply (main.py keeps only these).
+# How the customer took the business's previous reply (modules/whatsapp_classifier.py keeps only these).
 OUTCOMES = ("implicit_positive", "explicit_negative", "none")
 
 INSTRUCTION = """
