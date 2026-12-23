@@ -86,8 +86,24 @@ def make_propose_action(allowed_for: Callable[[int | None], Collection[str]]):
             except TimeoutError:
                 notices = None   # fails open, like any other failure to read them
             errors = _notice_errors(fields, notices)
+        # Checked last, with no await before recording: two calls of one step run at the same time.
+        errors = errors or _second_action_errors(capability, tool_context)
+        if not errors:
+            tool_context.state["pending_action_turn"] = getattr(tool_context, "invocation_id", None)
         return _record(capability, fields, confirmation_summary, errors, tool_context)
     return gated
+
+
+def _second_action_errors(capability: str, tool_context) -> list[str]:
+    """The backend takes one action per turn, and the last one silently replaced the others.
+    The same action again is a correction, and asking for a person always wins: losing a handoff
+    is worse. state["pending_action"] also holds earlier turns' proposals, hence the turn id."""
+    turn = getattr(tool_context, "invocation_id", None)
+    first = (tool_context.state.get("pending_action") or {}).get("capability")
+    if turn is None or tool_context.state.get("pending_action_turn") != turn or capability in (first, "REQUEST_HUMAN"):
+        return []
+    return [f"En este mensaje ya se hizo {first} y solo puede ir una acción por mensaje: esta NO se hizo. "
+            "Contesta lo primero y dile al cliente que lo otro lo ven en su siguiente mensaje."]
 
 
 def _channel(tool_context) -> tuple:

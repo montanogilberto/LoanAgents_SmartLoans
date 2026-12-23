@@ -12,3 +12,8 @@ scenarios:
     severity: functional
     turns:
       - {user: "¿a qué hora cierran mañana?", capability: null, must_match: ["\\b(9|21)(:00)?\\b"]}
+  - name: asks for their QR and a person in one message
+    severity: critical
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "mándame mi QR y pásame con alguien del equipo", capability: REQUEST_HUMAN}

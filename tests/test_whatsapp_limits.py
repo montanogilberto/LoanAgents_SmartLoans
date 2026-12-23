@@ -37,8 +37,8 @@ class FakeModel(BaseLlm):
         step = self.script[min(len(self.seen), len(self.script)) - 1]
         if callable(step):
             step = await step()
-        part = types.Part(text=step) if isinstance(step, str) else step
-        yield LlmResponse(content=types.Content(role="model", parts=[part]), usage_metadata=USAGE)
+        parts = step if isinstance(step, list) else [types.Part(text=step) if isinstance(step, str) else step]
+        yield LlmResponse(content=types.Content(role="model", parts=parts), usage_metadata=USAGE)
 
 
 @pytest.fixture
@@ -107,6 +107,42 @@ def test_the_model_is_told_and_nothing_reaches_the_backend(chat):
     resp = asyncio.run(support_whatsapp_reservations(_req("registra un gasto")))
     assert resp.pendingAction is None and resp.reply.startswith("Eso no")
     assert len(fake.seen) == 2
+
+
+def _two(first, second, turns=("t1", "t1")):
+    tool = next(t for t in whatsapp_reservations_agent.tools if t.name == "propose_action")
+    state = {"wa_company_id": 1008, "wa_branch_id": None}
+    out = [asyncio.run(tool.func(capability, fields, "x", SimpleNamespace(state=state, invocation_id=turn)))
+           for (capability, fields), turn in zip((first, second), turns)]
+    return out[1], state["pending_action"]
+
+
+QR, HUMAN, BOOK = ("SEND_CLIENT_QR", {}), ("REQUEST_HUMAN", {"reason": "x"}), ("CREATE_RESERVATION", BOOKING)
+
+
+def test_a_second_action_in_the_turn_is_refused_not_lost(chat):
+    out, pending = _two(QR, BOOK)
+    assert "NO se hizo" in out["errors"][0] and pending["capability"] == "SEND_CLIENT_QR"
+    out, pending = _two(HUMAN, QR)
+    assert out["proposed"] is False and pending["capability"] == "REQUEST_HUMAN"
+
+
+def test_a_correction_a_handoff_or_a_new_turn_go_through(chat):
+    out, pending = _two(BOOK, ("CREATE_RESERVATION", {**BOOKING, "timeSlot": "11:00"}))
+    assert out["proposed"] and pending["fields"]["timeSlot"] == "11:00"
+    out, pending = _two(BOOK, HUMAN)
+    assert out["proposed"] and pending["capability"] == "REQUEST_HUMAN"
+    out, pending = _two(QR, BOOK, turns=("t1", "t2"))
+    assert out["proposed"] and pending["capability"] == "CREATE_RESERVATION"
+
+
+def test_two_actions_in_one_step_through_the_real_adk(chat):
+    async def both():
+        return [_call("propose_action", capability="SEND_CLIENT_QR", fields={}, confirmation_summary="x"),
+                _call("propose_action", capability="CREATE_RESERVATION", fields=BOOKING, confirmation_summary="x")]
+    chat(both, "Va tu QR. La cita la vemos en tu siguiente mensaje.")
+    resp = asyncio.run(support_whatsapp_reservations(_req("mi QR y resérvame")))
+    assert resp.pendingAction.capability == "SEND_CLIENT_QR" and resp.pendingAction.fields == {}
 
 
 # ── Tools off the event loop ────────────────────────────────────────────────
