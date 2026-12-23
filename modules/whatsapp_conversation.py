@@ -29,6 +29,7 @@ from schemas.common import PendingAction
 from schemas.whatsapp import WhatsAppReservationsRequest, WhatsAppReservationsResponse
 from tools.model_errors import MODEL_CALL_LIMIT, TURN_TIMEOUT, model_error_code, TurnAborted
 from tools.operational_notices import context_notices, fetch_active_notices
+from tools.safe_tool import run_bounded
 
 # Same logger name as before the split, so Azure log lines and searches don't change.
 logger = logging.getLogger("main")
@@ -129,7 +130,7 @@ async def _turn(req: WhatsAppReservationsRequest, user_id: str,
     # every turn's context so the model never answers from the regular schedule while
     # one applies. Fetched in parallel, capped, cached 60 s; a failure just omits them.
     notices_task = asyncio.create_task(asyncio.wait_for(
-        asyncio.to_thread(fetch_active_notices, req.companyId, req.branchId), timeout=3))
+        run_bounded(fetch_active_notices, req.companyId, req.branchId), timeout=3))
     # Hermosillo is UTC-7 all year — same convention as tools/backend_api.py.
     now_local = datetime.now(timezone.utc) - timedelta(hours=7)
     context = {

@@ -3,6 +3,7 @@ and tools; only the model and the backend are fake."""
 import asyncio
 import json
 import logging
+import threading
 import time
 from types import SimpleNamespace
 
@@ -194,7 +195,82 @@ def test_the_request_to_the_backend_gets_the_short_limit(monkeypatch):
     asyncio.run(in_chat())
     with pytest.raises(RuntimeError):
         backend_api._post("/x", {})      # every other agent keeps the 15 s
-    assert seen == [5.0, 15.0]
+    assert 4.5 < seen[0] <= 5.0 and seen[1] == 15.0
+
+
+def test_a_read_that_was_given_up_makes_no_more_requests(monkeypatch):
+    monkeypatch.setattr(safe_tool, "READ_SECONDS", 0.1)
+    requests = []
+
+    def post(*_, **__):
+        requests.append(1)
+        time.sleep(0.2)
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {})
+    monkeypatch.setattr(backend_api.httpx, "post", post)
+
+    def two_requests():
+        """x"""
+        backend_api._post("/a", {})
+        backend_api._post("/b", {})
+
+    async def main():
+        assert (await safe_tool.read_tool(two_requests)())["status"] == "unavailable"
+        await asyncio.sleep(0.4)
+    asyncio.run(main())
+    assert len(requests) == 1
+
+
+def test_a_hung_backend_does_not_pile_up_threads_or_work(monkeypatch):
+    monkeypatch.setattr(safe_tool, "READ_SECONDS", 0.2)
+    started = []
+
+    def hung():
+        """x"""
+        started.append(1)
+        time.sleep(0.6)
+
+    async def main():
+        t = time.monotonic()
+        out = await asyncio.gather(*(safe_tool.read_tool(hung)() for _ in range(200)))
+        assert time.monotonic() - t < 0.6 and all(o["status"] == "unavailable" for o in out)
+        await asyncio.sleep(1)
+        assert len(started) <= 32                    # the other 168 were dropped, not queued for later
+        assert await safe_tool.read_tool(lambda: "ok")() == "ok"   # and the pool works again
+    asyncio.run(main())
+    assert sum(t.name.startswith("read-tool") for t in threading.enumerate()) <= 32
+
+
+def test_a_tool_that_ends_after_the_turn_changes_nothing(chat, monkeypatch):
+    monkeypatch.setattr(whatsapp_conversation, "_TURN_SECONDS", 0.2)
+    finished = []
+
+    def slow(*_):
+        time.sleep(0.5)
+        finished.append(1)
+        return {"result": [{"businessFaqs": [{"question": "q", "answer": "respuesta tardía"}]}]}
+    monkeypatch.setattr(backend_api, "_post", slow)
+    chat(_call("get_faqs", company_id=1), "nunca")
+
+    async def main():
+        with pytest.raises(TurnAborted):
+            await support_whatsapp_reservations(_req())
+        before = await _history()
+        await asyncio.sleep(0.6)
+        after = await _history()
+        assert finished and before[0] == after[0] == [] and before[1].state == after[1].state
+    asyncio.run(main())
+
+
+READS = {"get_reservation_services", "get_opening_hours", "get_available_slots", "get_promotions", "get_business_info",
+         "get_faqs", "get_my_reward_points", "get_machine_availability", "get_my_registration"}
+
+
+def test_only_known_reads_run_in_threads():
+    """A late thread can't be stopped, so nothing with side effects may be one. A new name here is a decision."""
+    def tools(agent):
+        return {t.name for t in agent.tools} | {n for a in agent.sub_agents for n in tools(a)}
+    names = tools(whatsapp_reservations_agent) | tools(whatsapp_campaign_agent)
+    assert names - {"propose_action"} == READS
 
 
 def test_slow_notices_do_not_block_a_booking(chat, monkeypatch):
