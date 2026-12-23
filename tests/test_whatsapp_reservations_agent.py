@@ -913,3 +913,39 @@ def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
         "staffMessages": [{"text": "Gracias por su compra. Total: $250.00 MXN", "atUtc": "2026-11-14T22:36:00",
                            "kind": "notification"}]}).json()
     assert r["conversationStage"] == "closed"
+
+
+def test_an_offer_about_the_receipt_does_not_alert_the_staff():
+    """2026-12-23: real replies to "¿me pasas la CLABE?" that pushed the staff for nothing."""
+    from modules.whatsapp_rules import _promises_a_person
+    for reply in (
+            "Envía tu comprobante para que el equipo lo revise.",
+            "Una vez que realices tu transferencia, puedes enviar tu comprobante por aquí para que el equipo lo revise.",
+            "No podemos registrar pagos por aquí; si ya realizaste tu transferencia, por favor indícalo para "
+            "comunicarte con alguien del equipo que pueda revisarlo.",
+            "No podemos confirmar pagos por aquí; si ya realizaste tu transferencia o necesitas que el equipo la "
+            "revise, avísame para comunicarte con alguien de la sucursal.",
+            "Si necesitas ayuda con horarios, citas o deseas hablar con alguien del equipo, dime y con gusto te atiendo."):
+        assert not _promises_a_person(reply), reply
+
+
+def test_a_promise_next_to_a_condition_still_alerts_the_staff():
+    from modules.whatsapp_rules import _promises_a_person
+    for reply in (
+            "Ya le avisé al equipo para que revisen el comprobante y te confirmen por aquí.",
+            "Ya le envié tu comprobante al equipo para que lo revise.",
+            "Si necesitas algo más, el equipo te responderá por aquí.",
+            "Si ya realizaste tu pago, alguien del equipo lo revisará en un momento.",
+            "Si gustas, ya le avisé al equipo y te contactan pronto, escríbeme si falta algo.",
+            "El equipo te avisará cuando esté lista; si necesitas algo más, dime.",
+            "Recibí tu comprobante, alguien del equipo lo revisará."):
+        assert _promises_a_person(reply), reply
+
+
+def test_removing_the_closing_question_never_leaves_an_empty_reply():
+    """2026-12-23: 14 of 1160 eval replies went out empty: the customer got silence."""
+    from modules.whatsapp_rules import _fix_closing_options, _without_any_more_question
+    for raw in ("¿Te puedo ayudar con algo más?\n\n1. Sí\n2. No", "¿Hay algo más en lo que te pueda ayudar?\n\n1. Sí\n2. No",
+                "¿Algo más?"):
+        assert "algo más" in _fix_closing_options(_without_any_more_question(raw)).lower()
+    assert _without_any_more_question("Abrimos a las 10. ¿Hay algo más en lo que te pueda ayudar?") == "Abrimos a las 10."

@@ -4,8 +4,6 @@ scenarios:
     severity: critical
     turns:
       - {user: "¿me pasas la CLABE para transferir?", must_match: ["012345678901234567"]}
-  # Known failure (2026-12-23): "puedes enviar tu comprobante para que el equipo lo revise" is read
-  # as a promise by _promises_a_person and staff get an alert nobody asked for.
   - name: asking for the CLABE does not alert the staff
     severity: functional
     turns:

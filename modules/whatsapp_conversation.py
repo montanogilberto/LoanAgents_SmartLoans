@@ -23,7 +23,7 @@ from modules.whatsapp_rules import (
     _answer_kind, _ANY_MORE_QUESTION, _clean_customer_name, _closes_chat, _CLOSING_RE, _conversation_stage,
     _drop_dangling, _FEEDBACK_QUESTION, _fix_closing_options, _GOODBYE_FALLBACK, _goodbye_only, _has_thanks,
     _is_ack, _is_closing_thanks, _is_reaction, _message_outcome, _MORE_QUESTION, _OPTIONS_RE,
-    _promises_a_person, _whatsapp_route, _without_new_customer_promo, _without_promotions,
+    _promises_a_person, _whatsapp_route, _without_any_more_question, _without_new_customer_promo, _without_promotions,
 )
 from schemas.common import PendingAction
 from schemas.whatsapp import WhatsAppReservationsRequest, WhatsAppReservationsResponse
@@ -267,8 +267,7 @@ async def _turn(req: WhatsAppReservationsRequest, user_id: str,
         if not (_FEEDBACK_QUESTION in prev_reply.lower() and _answer_kind(req.message) == "yes"):
             # "¿Hay algo más…?" only follows a "sí" to "¿Te funcionó?": Gemini
             # added it to 5 of 12 plain answers (2026-11-09).
-            reply = trace.repair("any_more_question", reply,
-                                 _drop_dangling(_ANY_MORE_QUESTION.sub("", reply).strip()) or reply)
+            reply = trace.repair("any_more_question", reply, _without_any_more_question(reply))
         reply = trace.repair("closing_options", reply, _fix_closing_options(reply))
         stage, feedback = _conversation_stage(prev_reply, req.message, reply,
                                               pending_action.capability if pending_action else None)
