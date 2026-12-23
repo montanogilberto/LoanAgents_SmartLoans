@@ -1,11 +1,17 @@
 """WhatsApp: customer conversations (reservations / campaign) and the POS insights summary."""
-from fastapi import APIRouter, Depends
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from google.genai.errors import APIError
 
 from modules import whatsapp_conversation, whatsapp_insights, whatsapp_reference
 from schemas.whatsapp import (
     WhatsAppInsightsRequest, WhatsAppInsightsResponse, WhatsAppReferenceRequest, WhatsAppReferenceResponse,
     WhatsAppReservationsRequest, WhatsAppReservationsResponse,
 )
+from tools.model_errors import model_error_code
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -21,8 +27,16 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
     pendingAction is read from THIS turn's events only, never from state.
 
     Keyed by company + branch + phone: the same customer chatting with two
-    branches (two WhatsApp numbers) gets two separate conversations."""
-    return await whatsapp_conversation.support_whatsapp_reservations(req)
+    branches (two WhatsApp numbers) gets two separate conversations.
+
+    When Gemini fails: 503 with detail.code = why (tools/model_errors.py)."""
+    try:
+        return await whatsapp_conversation.support_whatsapp_reservations(req)
+    except APIError as e:
+        code = model_error_code(e)
+        # Not Google's message: it can carry the API key.
+        logger.error("[whatsapp_reservations] model call failed | reason=%s http=%s status=%s", code, e.code, e.status)
+        raise HTTPException(status_code=503, detail={"code": code}) from None
 
 
 @router.post("/support/whatsapp-insights", response_model=WhatsAppInsightsResponse)

@@ -32,6 +32,7 @@ from agents.reference_voice import reference_voice_agent
 from agents.reference_whatsapp import reference_whatsapp_agent
 from agents.collections_whatsapp import collections_whatsapp_agent
 from agents.whatsapp_topic import whatsapp_topic_agent
+from agents.help_video import help_video_agent
 from agents.whatsapp_insights import whatsapp_insights_agent
 from agents.service_finder import service_finder_agent
 from agents.business_menu import business_menu_agent
@@ -81,6 +82,7 @@ __all__ = [
     "reference_whatsapp_agent",
     "collections_whatsapp_agent",
     "whatsapp_topic_agent",
+    "help_video_agent",
     "whatsapp_insights_agent",
     "service_finder_agent",
     "business_menu_agent",

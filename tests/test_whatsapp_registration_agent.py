@@ -17,7 +17,7 @@ def test_registration_is_a_sub_agent_sharing_the_reply_key():
     assert whatsapp_reservations_agent.sub_agents == [whatsapp_registration_agent]
     assert whatsapp_registration_agent.parent_agent is whatsapp_reservations_agent
     assert whatsapp_registration_agent.output_key == whatsapp_reservations_agent.output_key
-    assert whatsapp_registration_agent.model == "gemini-2.5-flash"
+    assert whatsapp_registration_agent.model.model == "gemini-2.5-flash"
 
 
 def test_registration_tools_take_no_phone_or_company():

@@ -17,6 +17,7 @@ from agents.whatsapp_reservations.agent import _use_trusted_ids
 from tools.backend_api import (
     get_business_info, get_faqs, get_promotions, get_reservation_hours, get_reservation_services,
 )
+from tools.model_errors import gemini_with_retry
 from tools.pending_actions import propose_action
 from tools.safe_tool import never_raise
 
@@ -28,7 +29,7 @@ whatsapp_campaign_agent = Agent(
         "they'd use them, their name and notice opt-in (RECORD_DEMAND_SIGNAL), "
         "and businesses offering space (RECORD_LOCATION_HOST)."
     ),
-    model="gemini-2.5-flash",
+    model=gemini_with_retry("gemini-2.5-flash"),
     instruction=INSTRUCTION,
     tools=[
         FunctionTool(func=never_raise(get_business_info)),

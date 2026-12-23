@@ -202,8 +202,10 @@ _ANY_MORE_QUESTION = re.compile(r"¿[^?¿]*\balgo más\b[^?¿]*\?", re.IGNORECAS
 # "Te responderán por aquí", "Ya pasé tu mensaje al equipo": a promise that a
 # person will follow up. Gemini made one without proposing REQUEST_HUMAN in 1
 # of 3 live runs (2026-11-07), so nobody was told — the route makes it true.
+# Not a promise: machines ("equipos") or "no podremos atenderte" — a closure notice
+# ("mantenimiento de equipos, por lo que no podremos atenderte") pushed staff (2026-12-16).
 _PROMISES_A_PERSON = re.compile(
-    r"(equipo|alguien|una persona|encargad\w*|personal)[^.?!\n]{0,90}"
+    r"(\bequipo\b|alguien|una persona|encargad\w*|personal)(?:(?!\bno (?:pod|pued))[^.?!\n]){0,90}"
     r"(contact\w*|respond\w*|comunic\w*|avis\w*|atender\w*|atiend\w*|escrib\w*|revis\w*)"
     r"|(pas[eéo]|pasar|notifiqu\w*|notifiqué|avis[eé]) (tu|su) (mensaje|caso|aviso|reporte)", re.IGNORECASE)
 
