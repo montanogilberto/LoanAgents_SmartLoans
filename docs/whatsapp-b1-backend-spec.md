@@ -171,6 +171,9 @@ the scheduler can stop silently when Azure idles the process.
 **Actions without a "sí"** (`REQUEST_HUMAN`, `SEND_CLIENT_QR`, `RECORD_*`) don't use this table in B1. Change 3
 keeps a repeated webhook from running them twice. Their unknown results belong to B2.
 
+**B1 creates `unknown` sends before B2 has a screen to resolve them.** Until then, the job logs them and notifies the staff
+once with the chat, and nothing is sent again. The POS screen and the handoff record are specified in B2.
+
 ## Change 3. Receive each message once
 
 Table `whatsappInboundMessages` (`messageId NVARCHAR(128)` primary key, `channelId`, `receivedAt`,

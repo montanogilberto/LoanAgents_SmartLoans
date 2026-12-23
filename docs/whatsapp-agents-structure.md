@@ -442,7 +442,7 @@ Each phase can ship alone, and you can stop after any of them.
 | 1 | B1, action gate in the backend | Now. Change 1 needs no database |
 | 2 | Full eval with `EVAL_GEMINI_API_KEY` | Before Phase 3 |
 | 3 | Phase 3, remove duplicates | With the full baseline |
-| 4 | B2, action lifecycle | Alongside Phase 3, after B1. The contract is agreed in both repos first |
+| 4 | B2, action lifecycle | Alongside Phase 3, after B1. The contract is agreed in both repos first. Its handoff record (`whatsappHandoffs`) can ship earlier |
 | 5 | Phase 5, reply cleanup | After Phase 3 |
 | 6 | B3, shared conversations | Before a second worker |
 | 7 | Phase 4, load only what applies | When there is a reliable source of flags |
@@ -753,7 +753,7 @@ the change.
 |---|---|
 | `awaiting_confirmation` | The only one that can expire. The time is checked when the "sí" arrives, with the database clock |
 | `executing` | Taken by one process, in one step, with an `executionToken` (B1). After 2 minutes it is closed, and how depends on the kind of action (table below) |
-| `unknown` | It may have been done and there is no way to know. **Never repeated automatically.** A person decides: `executed` or `failed` |
+| `unknown` | It may have been done and there is no way to know. **Never repeated automatically.** A person decides: `executed` or `failed` (see "Resolving an `unknown`") |
 | `executed` | Final. A repeated "sí" returns the same result, for example the same folio |
 | `failed` | Final. It keeps an error code. The customer is told it was not done; trying again creates a new action |
 | `cancelled`, `expired`, `superseded` | Final. A late "sí" goes to the agent, which checks availability and proposes again |
@@ -768,14 +768,11 @@ the change.
 
 - **Never started, still running or finished without saving** can't be told apart from outside. The shared
   transaction makes the difference irrelevant; `unknown` is for what it doesn't cover: sends, and procedures without the key.
-- **Who resolves `unknown`**: the business's staff, from an alert in the POS with the chat and the action. Who did it
-  and when is saved.
 - **An old process can't overwrite the result**: the transaction locks the action and checks `status = 'executing'` and
   its `executionToken` **before** the business change. If they don't match, it writes nothing.
 - **SQL and the outside are two mechanisms.** Inside: transaction, token and unique key. Outside: outbox, the
   provider's identifier when there is one, and reconciliation. No transaction covers a message to Meta.
-- A `REQUEST_HUMAN` whose send is `unknown` is treated as **not delivered**, and the alert itself reaches the staff: two alerts are
-  better than a customer nobody answers.
+- A `REQUEST_HUMAN` doesn't depend on its push: see "Handoff: how we know someone received it".
 
 There is no separate `confirmed` state: the "sí" and the start of the execution are the same step, so
 there is no moment in which something is confirmed and nobody is executing it.
@@ -786,6 +783,127 @@ there is no moment in which something is confirmed and nobody is executing it.
 Order of release, so neither repo breaks: (1) the backend accepts `pendingActions` (list) and still
 accepts `pendingAction`; (2) the agent sends both; (3) once traces show nobody uses the old one, it
 is removed.
+
+### Resolving an `unknown` in the POS
+
+It applies to an **action** in `unknown` and to a **send** in `unknown` (B1's outbox). Both appear in the same list,
+inside the existing screen "Agente WhatsApp › Conversaciones", as a filter **"Por revisar"** and a notice in the chat.
+
+**What the employee sees**
+
+| Data | From |
+|---|---|
+| The conversation, open at that moment | `sp_whatsappAgentConversations`, action `thread` |
+| `actionId` (and `outboxId` if it is a send) | `whatsappActions`, `whatsappOutbox` |
+| Capability, in plain Spanish: "Enviar código QR", not `SEND_CLIENT_QR` | Fixed list in the POS |
+| Start time (Hermosillo) and how long it ran before it was closed | `startedAt`, and when it became `unknown` |
+| Last known result | Last status, error code, provider's id and Meta's receipt if there is one |
+| What to check before deciding | One line per capability, for example: "Busca el QR en la conversación" |
+
+**What the employee can do**
+
+| Button | Effect | Customer |
+|---|---|---|
+| **Sí se hizo** | `unknown` → `executed` | Nothing is sent. The employee can write from the same chat |
+| **No se hizo** | `unknown` → `failed` | Nothing is sent and **nothing runs**. To do it again, the customer asks for it, or the employee does it by hand |
+
+- **The reason is required**: a short list ("Lo vi en la conversación", "El cliente lo confirmó", "No aparece",
+  "Otro") plus optional text. The screen asks not to write personal data there.
+- **History**: table `whatsappActionResolutions`, insert only: `actionId`, `outboxId`, `fromStatus`, `toStatus`, `reason`,
+  `note`, `resolvedByUserId`, `resolvedAt`. The user comes from the signed-in session, as in `/whatsapp/staffReply`,
+  never from the request body. The time is the database's.
+- **One decision**: the change and its history row go in one transaction, with `WHERE status = 'unknown'`. If two employees
+  decide at once, the second sees who resolved it and with what result.
+- **Correcting a mistake**: a decision isn't edited. An administrator adds another row that changes `executed` ↔
+  `failed`, with its reason. This only corrects the record; it never runs the action.
+- **Permission**: staff of that company only, with the check the conversation routes already use.
+- **If proof arrives first** (a receipt from Meta with our id), the system closes it and saves the row with
+  `resolvedByUserId` empty and reason `provider_receipt`.
+- **If nobody resolves it**, it stays `unknown` and in the list. It never expires and never becomes `failed` by itself.
+
+**The agent can't repeat it while it is `unknown`**
+
+The block is in the backend; the prompt isn't enough. When it stores a new proposal or runs an action without a "sí":
+
+1. It looks for an `unknown` of the **same chat and capability**, with the same subject: for a reservation, service,
+   date and time; for a QR or a registration, any.
+2. If there is one, it doesn't store or run the new one. It logs `blocked_by_unknown` with both `actionId`s.
+3. The customer gets a fixed text from the backend: "Estoy confirmando con el equipo si tu solicitud anterior quedó
+   lista. Te avisamos por aquí." The agent's text isn't sent, because it would promise something that won't happen.
+4. The case goes up in the list, because the customer is waiting.
+
+The check is inside the same procedure that stores or takes the action, with the lock, so two messages at once can't get
+past it. A different request (another day, opening hours) works as usual. **`REQUEST_HUMAN` is never blocked**:
+asking for a person must always work.
+
+### Handoff: how we know someone received it
+
+A second push isn't proof: it can fail for the same reason as the first, and a push provider answers "success" even when
+no device is registered. So the handoff is a **record that stays open until a person takes it**, and pushes are only
+a way to make it faster.
+
+**What exists today**: the POS inbox reads the database every 20 s and marks "Sin responder" without using the push. It
+is a good base, but it isn't enough:
+
+- it takes the handoff from the agent's log (`integrationLogs`), which is for observability and
+  drops rows on purpose when its queue is full: if that row is lost, so is the handoff;
+- it only asks while the POS is open and visible: with nobody there, nobody finds out;
+- it doesn't say who took the case, or when.
+
+**Table `whatsappHandoffs`**, saved **before** the push and before telling the customer that someone will help them:
+
+| Column | Use |
+|---|---|
+| `handoffId`, `actionId`, `turnId`, `companyId`, `channelId`, `customerPhone` | What it is and where it came from |
+| `status` | `open` → `taken` → `closed` |
+| `createdAt`, `dueAt` | `dueAt` is counted in the business's opening hours |
+| `takenByUserId`, `takenAt`, `closedAt` | **The proof**: a signed-in person took it |
+| `escalationLevel`, `lastEscalatedAt` | How far it has gone up |
+
+- If the row **can't be saved**, the agent's "ya le avisé al equipo" isn't sent: the customer gets a fixed text with the
+  business's phone, and the error is logged.
+- One open handoff per chat: asking again raises its priority, it doesn't create another.
+- It is taken with the button **"Yo lo atiendo"**, or by replying from the POS. A reply from the WhatsApp Business app also
+  takes it, without a user, because Meta doesn't say who wrote.
+- **Opening the chat or receiving the push doesn't count as taken.**
+
+**If nobody takes it** (proposed times, to approve):
+
+| Open for | What happens | Channel |
+|---|---|---|
+| 0 min | Appears in the POS, with sound, and the push is sent | POS (database) + push |
+| 5 min | Notice to the branch manager | **SMS**: a different provider from the push |
+| 15 min | Notice to the administrator, and an honest message to the customer: nobody is available yet | SMS + WhatsApp |
+
+Outside opening hours, the customer is told when the business opens, and the times start counting then.
+
+**Who watches the watcher.** The escalation runs in the backend's scheduler, which can stop silently when Azure idles
+the process. So:
+
+- each run saves the time of its last success in the database;
+- an **external monitor**, outside this app (for example an Azure Monitor availability test), calls a read-only route every
+  5 minutes. It answers with an error if the last success is over 5 minutes old, or if there is a handoff overdue
+  by more than 5 minutes that wasn't escalated. The route returns only counts, never customer data;
+- that monitor alerts the technical owner through its own channel.
+
+**It is checked, not assumed**
+
+- Every week, a test handoff on a test company goes through the whole path, and the arrival of the SMS is confirmed.
+- It is measured per company: % taken before `dueAt`, median time until taken, how many reached level 2 and 3.
+
+**Done when**
+
+- with the push turned off, the handoff appears in the POS within 20 s, and the SMS goes out at 5 minutes;
+- with the scheduler stopped, the external monitor alerts within 10 minutes;
+- with the POS closed, the handoff is still open and escalated;
+- if `whatsappHandoffs` can't be written, the customer isn't told that someone was notified;
+- two employees press "Yo lo atiendo" at once: one takes it and the other sees who did;
+- with an `unknown`, the customer asks for the same thing 3 times: 0 executions, 0 new proposals and the case is still in the list;
+- an `unknown` can't be resolved without a reason, from another company, or with another user's id in the body.
+
+**Release**: `whatsappHandoffs`, its button and its escalation don't depend on `pendingActions`, so they can ship **before**
+the rest of B2. Changes: backend (tables, procedures and routes, through the PRD) and POSVending (filter, notice and
+buttons). In this repo, nothing.
 
 ## B3. Shared conversations (P2; **mandatory before a second worker**)
 
