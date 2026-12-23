@@ -838,6 +838,8 @@ asking for a person must always work.
 
 ### Handoff: how we know someone received it
 
+PRD, with the exact columns and rules: [whatsapp-handoff-prd.md](whatsapp-handoff-prd.md). If they differ, the PRD wins.
+
 A second push isn't proof: it can fail for the same reason as the first, and a push provider answers "success" even when
 no device is registered. So the handoff is a **record that stays open until a person takes it**, and pushes are only
 a way to make it faster.
