@@ -867,7 +867,7 @@ is a good base, but it isn't enough:
   takes it, without a user, because Meta doesn't say who wrote.
 - **Opening the chat or receiving the push doesn't count as taken.**
 
-**If nobody takes it** (proposed times, to approve):
+**If nobody takes it** (times approved on 2026-12-23):
 
 | Open for | What happens | Channel |
 |---|---|---|
