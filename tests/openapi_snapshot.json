@@ -4020,6 +4020,18 @@
       "post": {
         "description": "Runs the Contract Agent once a conversation has reached 'accepted'\nstatus — a one-time terminal action, not something that runs per message.",
         "operationId": "contract_contract_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4236,6 +4248,18 @@
       "post": {
         "description": "Two paths share this endpoint (the backend always calls /negotiate):\n\n- SUPPORT (a `topic` is present, or the speaker is a lender): runs the\n  single Support Agent — cuenta / contratos / legal (GUÍA). Lenders never\n  negotiate against the assistant, so they always get support.\n- NEGOTIATION (borrower, no topic): the full pipeline Risk ->\n  Recommendation -> Borrower -> Lender -> Negotiation; only the final\n  synthesis is returned.",
         "operationId": "negotiate_negotiate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5020,6 +5044,18 @@
       "post": {
         "description": "POS 'Soporte' chat, Accounting topic: explains the real trial balance.\nAdvisory only — never posts, edits, or voids a journal entry itself.",
         "operationId": "support_pos_accounting_support_pos_accounting_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5059,6 +5095,18 @@
       "post": {
         "description": "POS 'Soporte' chat, Clientes topic: helps a cashier/admin through the\nnew-client registration wizard, and can PROPOSE creating a client when\nthe message already gives every required field (see\nagents/pos_clients_support/prompt.py). Never executes the write itself —\nthat's the backend's job, only after explicit confirmation.",
         "operationId": "support_pos_clients_support_pos_clients_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5098,6 +5146,18 @@
       "post": {
         "description": "POS 'Soporte' chat, Expenses topic: explains recorded expenses using\nreal data. Advisory only — never creates or edits an expense record itself.",
         "operationId": "support_pos_expenses_support_pos_expenses_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5137,6 +5197,18 @@
       "post": {
         "description": "POS 'Soporte' chat, Income topic: explains recorded income using real\ndata. Advisory only — never creates or edits an income record itself.",
         "operationId": "support_pos_income_support_pos_income_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5176,6 +5248,18 @@
       "post": {
         "description": "POS 'Soporte' chat, Rewards topic: a CLIENT (not staff) asking about\ntheir own loyalty points balance/history. Advisory only, and the agent\nis instructed to never look up any clientId other than req.clientId.",
         "operationId": "support_pos_rewards_support_pos_rewards_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5215,6 +5299,18 @@
       "post": {
         "description": "POS \"¿Qué quieren mis clientes?\": summarizes a period of WhatsApp\ncustomer messages for one company — common doubts with a suggested\naction, and needs the business doesn't cover. Advisory, read-only; the\nbackend never stores it or sends it to customers.",
         "operationId": "support_whatsapp_insights_support_whatsapp_insights_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5305,6 +5401,18 @@
       "post": {
         "description": "A business's customers chatting on WhatsApp: shows its service catalog\nand free slots, and proposes a CREATE_RESERVATION. smartloans_backend/modules/\nwhatsappReservations.py books it only after the customer's \"sí\".\n\nThe session is keyed by phone so the chat keeps its history. Because it\npersists, a proposal from an earlier turn stays in session.state — so\npendingAction is read from THIS turn's events only, never from state.\n\nKeyed by company + branch + phone: the same customer chatting with two\nbranches (two WhatsApp numbers) gets two separate conversations.\n\nWhen Gemini fails or the turn passes one of its limits: 503 with detail.code = why (tools/model_errors.py).",
         "operationId": "support_whatsapp_reservations_support_whatsapp_reservations_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-worker-key",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "X-Worker-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

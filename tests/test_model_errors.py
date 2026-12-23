@@ -6,11 +6,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from fastapi.testclient import TestClient  # noqa: E402
 from google.genai.errors import ClientError, ServerError  # noqa: E402
 
 from modules import agent_runtime, whatsapp_conversation  # noqa: E402
 from tools.model_errors import model_error_code  # noqa: E402
+from tests.worker_client import worker_client  # noqa: E402
 
 
 def _error(http, message, status="X"):
@@ -48,7 +48,7 @@ def test_route_answers_503_with_the_reason_and_never_logs_googles_text(monkeypat
     monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", failing_run)
     monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", fake_topic)
     monkeypatch.setattr(whatsapp_conversation, "fetch_active_notices", lambda *a: [])
-    resp = TestClient(main.app).post("/support/whatsapp-reservations", json={
+    resp = worker_client(monkeypatch).post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "+520000000077", "message": "hola"})
     assert resp.status_code == 503
     assert resp.json() == {"detail": {"code": "model_no_credit"}}

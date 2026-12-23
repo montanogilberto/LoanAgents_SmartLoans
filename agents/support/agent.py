@@ -18,6 +18,7 @@ from tools.backend_api import (
     get_client_contracts,
     get_my_offers,
 )
+from tools.threaded import threaded
 
 support_agent = Agent(
     name="support_agent",
@@ -29,13 +30,13 @@ support_agent = Agent(
     model="gemini-2.5-flash",
     instruction=lambda _ctx: INSTRUCTION,
     tools=[
-        FunctionTool(func=get_client_loans),
-        FunctionTool(func=get_wallet_balance),
-        FunctionTool(func=get_wallet_movements),
-        FunctionTool(func=get_bank_accounts),
-        FunctionTool(func=get_installment_schedule),
-        FunctionTool(func=get_client_contracts),
-        FunctionTool(func=get_my_offers),
+        FunctionTool(func=threaded(get_client_loans)),
+        FunctionTool(func=threaded(get_wallet_balance)),
+        FunctionTool(func=threaded(get_wallet_movements)),
+        FunctionTool(func=threaded(get_bank_accounts)),
+        FunctionTool(func=threaded(get_installment_schedule)),
+        FunctionTool(func=threaded(get_client_contracts)),
+        FunctionTool(func=threaded(get_my_offers)),
     ],
     output_key="support_reply",
 )

@@ -1,7 +1,8 @@
-"""Loans: chat negotiation/support, proposal analysis, contract."""
-from fastapi import APIRouter
+"""Loans: chat negotiation/support, proposal analysis, contract.
+/negotiate and /contract are server-to-server (X-Worker-Key)."""
+from fastapi import APIRouter, Depends
 
-from modules import loans
+from modules import loans, worker_auth
 from schemas.loans import (
     AnalyzeProposalRequest, AnalyzeProposalResponse, ContractRequest, ContractResponse, NegotiateRequest,
     NegotiateResponse,
@@ -10,7 +11,7 @@ from schemas.loans import (
 router = APIRouter()
 
 
-@router.post("/negotiate", response_model=NegotiateResponse)
+@router.post("/negotiate", response_model=NegotiateResponse, dependencies=[Depends(worker_auth.authorized)])
 async def negotiate(req: NegotiateRequest) -> NegotiateResponse:
     """Two paths share this endpoint (the backend always calls /negotiate):
 
@@ -37,7 +38,7 @@ async def analyze_proposal(req: AnalyzeProposalRequest) -> AnalyzeProposalRespon
     return await loans.analyze_proposal(req)
 
 
-@router.post("/contract", response_model=ContractResponse)
+@router.post("/contract", response_model=ContractResponse, dependencies=[Depends(worker_auth.authorized)])
 async def contract(req: ContractRequest) -> ContractResponse:
     """Runs the Contract Agent once a conversation has reached 'accepted'
     status — a one-time terminal action, not something that runs per message."""

@@ -313,7 +313,7 @@ def test_conversation_stage_flags_unhappy_handoff_and_open_chats():
 
 def test_reservations_route_reports_stage(monkeypatch):
     import main
-    from fastapi.testclient import TestClient
+    from tests.worker_client import worker_client
 
     async def run_async(*, user_id, session_id, new_message, **_):
         from types import SimpleNamespace
@@ -325,7 +325,7 @@ def test_reservations_route_reports_stage(monkeypatch):
     async def no_topic(*_):
         return {"topic": None, "outcome": None}
     monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", no_topic)
-    data = TestClient(main.app).post("/support/whatsapp-reservations", json={
+    data = worker_client(monkeypatch).post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "5266200099999", "message": "a qué hora abren"}).json()
     assert data["conversationStage"] == "feedback_asked" and data["feedback"] is None
 
@@ -383,7 +383,7 @@ def test_wrapped_tools_keep_their_declaration():
 
 def test_failed_tool_turn_is_error_without_closing_question(monkeypatch):
     import main
-    from fastapi.testclient import TestClient
+    from tests.worker_client import worker_client
     from types import SimpleNamespace
     from google.genai.types import Content, FunctionResponse, Part
     from tools.safe_tool import UNAVAILABLE
@@ -400,7 +400,7 @@ def test_failed_tool_turn_is_error_without_closing_question(monkeypatch):
     async def no_topic(*_):
         return {"topic": None, "outcome": None}
     monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", no_topic)
-    data = TestClient(main.app).post("/support/whatsapp-reservations", json={
+    data = worker_client(monkeypatch).post("/support/whatsapp-reservations", json={
         "companyId": 1, "phone": "5266200099998", "message": "cita"}).json()
     assert data["conversationStage"] == "error"
     assert "funcionó" not in data["reply"] and "1. Sí" not in data["reply"]
@@ -824,7 +824,7 @@ def test_route_sends_clients_to_company_and_campaign_leads_to_campaign():
 def test_route_runs_the_chosen_agent_and_reports_it(monkeypatch):
     import asyncio
     import main
-    from fastapi.testclient import TestClient
+    from tests.worker_client import worker_client
     from google.genai.types import Content, Part
     from google.adk.events import Event
 
@@ -842,7 +842,7 @@ def test_route_runs_the_chosen_agent_and_reports_it(monkeypatch):
     monkeypatch.setattr(agent_runtime._whatsapp_reservations_runner, "run_async", fake("company"))
     monkeypatch.setattr(agent_runtime._whatsapp_campaign_runner, "run_async", fake("campaign"))
     monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", classify)
-    c = TestClient(main.app)
+    c = worker_client(monkeypatch)
     body = {"companyId": 1, "phone": "+5216620000001", "message": "Quiero un locker GMO en mi zona"}
     r = c.post("/support/whatsapp-reservations", json={**body, "client": {"status": "not_found"}}).json()
     assert r["route"] == "campaign" and calls[-1] == ("campaign", {"wa_route": "campaign", "wa_client_status": "not_found"})
@@ -884,7 +884,7 @@ def test_closing_thanks_in_an_ended_chat_needs_no_answer():
 
 def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
     import main
-    from fastapi.testclient import TestClient
+    from tests.worker_client import worker_client
     from google.genai.types import Content, Part
     from google.adk.events import Event
 
@@ -897,7 +897,7 @@ def test_campaign_thanks_and_receipt_ok_close_the_chat(monkeypatch):
         return {"topic": None, "outcome": None}
 
     monkeypatch.setattr(whatsapp_conversation, "_classify_whatsapp_message", classify)
-    c = TestClient(main.app)
+    c = worker_client(monkeypatch)
     # Campaign: a thanks answered without a question closes it; the next thanks gets nothing.
     monkeypatch.setattr(agent_runtime._whatsapp_campaign_runner, "run_async", fake("¡Gracias a ti! Te avisamos pronto."))
     body = {"companyId": 1, "phone": "+5216620007195", "client": {"status": "not_found"}}

@@ -1,10 +1,11 @@
-"""WhatsApp: customer conversations (reservations / campaign) and the POS insights summary."""
+"""WhatsApp: customer conversations (reservations / campaign) and the POS insights summary.
+Server-to-server, X-Worker-Key only."""
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from google.genai.errors import APIError
 
-from modules import whatsapp_conversation, whatsapp_insights, whatsapp_reference
+from modules import whatsapp_conversation, whatsapp_insights, whatsapp_reference, worker_auth
 from schemas.whatsapp import (
     WhatsAppInsightsRequest, WhatsAppInsightsResponse, WhatsAppReferenceRequest, WhatsAppReferenceResponse,
     WhatsAppReservationsRequest, WhatsAppReservationsResponse,
@@ -13,7 +14,7 @@ from tools.model_errors import TurnAborted, model_error_code
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(worker_auth.authorized)])
 
 
 @router.post("/support/whatsapp-reservations", response_model=WhatsAppReservationsResponse)
@@ -51,8 +52,7 @@ async def support_whatsapp_insights(req: WhatsAppInsightsRequest) -> WhatsAppIns
     return await whatsapp_insights.support_whatsapp_insights(req)
 
 
-@router.post("/support/whatsapp-reference", response_model=WhatsAppReferenceResponse,
-             dependencies=[Depends(whatsapp_reference.authorized)])
+@router.post("/support/whatsapp-reference", response_model=WhatsAppReferenceResponse)
 async def support_whatsapp_reference(req: WhatsAppReferenceRequest) -> WhatsAppReferenceResponse:
     """A personal reference answering on WhatsApp whether they know the client
     (smartloans_backend creditAssessment.reference_whatsapp_reply, X-Worker-Key).

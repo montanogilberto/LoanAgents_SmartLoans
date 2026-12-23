@@ -6,7 +6,7 @@
 
 ## 1. Contrato HTTP
 
-**`POST {NEGOTIATION_AGENT_URL}/negotiate`** · timeout del caller: **20s** · Content-Type: `application/json`
+**`POST {NEGOTIATION_AGENT_URL}/negotiate`** · timeout del caller: **20s** · Content-Type: `application/json` · Header `X-Worker-Key`: el `WORKER_KEY` compartido con el backend (401 si falta o no coincide, 503 si el servicio no lo tiene configurado)
 
 ### Request (lo que el backend envía HOY)
 

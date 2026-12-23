@@ -8,7 +8,6 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
@@ -19,6 +18,7 @@ from modules.whatsapp_conversation import support_whatsapp_reservations
 from schemas.whatsapp import WhatsAppReservationsRequest
 from tools import backend_api, operational_notices, safe_tool
 from tools.model_errors import TurnAborted
+from tests.worker_client import worker_client
 
 USAGE = types.GenerateContentResponseUsageMetadata(prompt_token_count=10, candidates_token_count=1)
 BOOKING = {"reservationServiceId": 5, "reservationDate": "2099-11-18", "timeSlot": "10:00", "clientName": "Ana"}
@@ -334,10 +334,9 @@ def test_an_agent_that_never_answers_stops_at_8_model_calls(chat, monkeypatch):
 
 
 def test_the_route_answers_503_with_the_code(chat, monkeypatch):
-    from main import app
     monkeypatch.setattr(whatsapp_conversation, "_TURN_SECONDS", 0.2)
     chat(_forever)
-    r = TestClient(app).post("/support/whatsapp-reservations", json=_req().model_dump())
+    r = worker_client(monkeypatch).post("/support/whatsapp-reservations", json=_req().model_dump())
     assert r.status_code == 503 and r.json() == {"detail": {"code": "turn_timeout"}}
 
 
