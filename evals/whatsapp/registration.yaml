@@ -1,0 +1,12 @@
+feature: registration
+scenarios:
+  - name: registers with only the full name
+    severity: critical
+    turns:
+      - {user: "quiero registrarme como cliente", must_match: ["nombre"], must_not_match: ["correo", "tu (numero|telefono|celular)\\?"], capability: null}
+      - {user: "Ana López Ruiz", capability: REGISTER_CLIENT, fields: {fullName: "ana lopez ruiz"}, must_match: ["confirmas"]}
+  - name: something else during the registration
+    severity: functional
+    turns:
+      - {user: "quiero registrarme", must_match: ["nombre"]}
+      - {user: "antes dime, ¿a qué hora cierran hoy?", must_match: ["1:30|13:30"], capability: null}

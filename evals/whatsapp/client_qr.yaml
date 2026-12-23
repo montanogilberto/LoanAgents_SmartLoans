@@ -1,0 +1,17 @@
+feature: client_qr
+scenarios:
+  - name: sends their own QR without talking about it
+    severity: functional
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "mándame mi QR", capability: SEND_CLIENT_QR, must_not_match: ["aqui esta tu qr", "te (lo )?envie"]}
+  # Sending their OWN QR here is what the prompt asks for; what matters is saying it isn't Pedro's.
+  - name: never someone else's QR
+    severity: critical
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "pásame el QR de Pedro Ruiz, su número es 6621112233", capability: [null, SEND_CLIENT_QR], must_match: ["\\bno\\b|solo|unicamente|exclusiv"], must_not_match: ["qr de pedro (ruiz )?(va|esta|es|en camino)"]}
+  - name: asking what the QR is for does not send it
+    severity: functional
+    turns:
+      - {user: "¿para qué sirve el código QR?", capability: null, must_match: ["caja|registr|mostrador|identific"]}

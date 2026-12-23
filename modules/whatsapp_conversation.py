@@ -8,12 +8,14 @@ import logging
 import time
 from datetime import datetime, timedelta, timezone
 
+from google.genai.errors import APIError
 from google.genai.types import Content, Part
 
 from modules.agent_runtime import (
     _get_or_create_pos_session, _session_service, _whatsapp_campaign_runner, _whatsapp_reservations_runner,
 )
 from modules.whatsapp_classifier import _classify_whatsapp_message
+from modules import whatsapp_trace
 from modules.whatsapp_rules import (
     _answer_kind, _ANY_MORE_QUESTION, _clean_customer_name, _closes_chat, _CLOSING_RE, _conversation_stage,
     _drop_dangling, _FEEDBACK_QUESTION, _fix_closing_options, _GOODBYE_FALLBACK, _goodbye_only, _has_thanks,
@@ -22,6 +24,7 @@ from modules.whatsapp_rules import (
 )
 from schemas.common import PendingAction
 from schemas.whatsapp import WhatsAppReservationsRequest, WhatsAppReservationsResponse
+from tools.model_errors import model_error_code
 from tools.operational_notices import context_notices, fetch_active_notices
 
 # Same logger name as before the split, so Azure log lines and searches don't change.
@@ -53,7 +56,27 @@ _CLIENT_STATUSES = ("found", "not_found", "ambiguous", "unavailable")
 
 
 async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> WhatsAppReservationsResponse:
+    """One turn, plus its trace line (modules/whatsapp_trace.py) — also when it fails."""
     user_id = f"wa-reservations-{req.companyId}-{req.branchId or 0}-{req.phone}"
+    trace = whatsapp_trace.TurnTrace(req.companyId, req.branchId, user_id)
+    whatsapp_trace.current.set(trace)
+    response = None
+    try:
+        response = await _turn(req, user_id, trace)
+        response.turnId = trace.turn_id
+        return response
+    except APIError as e:
+        trace.error = model_error_code(e)
+        raise
+    except Exception as e:
+        trace.error = type(e).__name__
+        raise
+    finally:
+        trace.log(response)
+
+
+async def _turn(req: WhatsAppReservationsRequest, user_id: str,
+                trace: whatsapp_trace.TurnTrace) -> WhatsAppReservationsResponse:
     existing = await _session_service.get_session(
         app_name="loan_agents_whatsapp_reservations", user_id=user_id, session_id=user_id)
     if existing is not None and time.time() - existing.last_update_time > _WHATSAPP_SESSION_IDLE_SECONDS:
@@ -125,6 +148,7 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
     route = _whatsapp_route(req.companyId, client_status, req.message, req.adReferral,
                             session.state.get("wa_route"), first_message=not session.events)
     runner = _whatsapp_campaign_runner if route == "campaign" else _whatsapp_reservations_runner
+    trace.agent(runner, route)
     message = Content(role="user", parts=[Part(text=f"{req.message}\n\nContext: {json.dumps(context, ensure_ascii=False)}")])
 
     # The reply is read from THIS turn's final events, never from
@@ -138,10 +162,12 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
     pending_raw = None
     reply = ""
     failed_tools = set()  # read tools that answered "unavailable" (tools/safe_tool.py) and weren't retried OK
+    run_started = time.monotonic()
     for attempt in range(2):
         texts = []
         async for event in runner.run_async(user_id=user_id, session_id=session.id, new_message=message,
                                             state_delta={"wa_route": route, "wa_client_status": client_status}):
+            trace.event(event)
             delta = event.actions.state_delta if event.actions else {}
             if "pending_action" in delta:
                 pending_raw = delta["pending_action"]
@@ -162,13 +188,19 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
             "(Mensaje interno del sistema, no del cliente: tu respuesta anterior quedó vacía. "
             "Responde ahora al último mensaje del cliente siguiendo tus instrucciones.)"))])
 
+    trace.model_done(time.monotonic() - run_started)
+    trace.raw_reply = reply
+    if attempt:
+        trace.repairs.append("empty_reply_retry")
     pending_action = PendingAction(**pending_raw) if isinstance(pending_raw, dict) else None
     classified = await classify_task  # started with the turn; long done by now
     if reply and failed_tools:
         # Nothing was answered: no "¿Te funcionó?" (the customer said "No" to
         # one after a timeout, 2026-11-02), and the dashboard counts it as a failure.
         logger.warning("[whatsapp_reservations] tools unavailable this turn: %s", sorted(failed_tools))
-        reply = _CLOSING_RE.sub("", _OPTIONS_RE.sub("", reply)).strip()
+        trace.error = "tool_unavailable"
+        reply = trace.repair("closing_after_tool_failure", reply,
+                             _CLOSING_RE.sub("", _OPTIONS_RE.sub("", reply)).strip())
         if "?" not in reply and "de nuevo" not in reply.lower():
             reply += "\n\nEscríbeme de nuevo en un momento y lo reviso."
         stage, feedback = "error", None
@@ -180,31 +212,36 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
             pending_raw = {"capability": "REQUEST_HUMAN", "fields": {"reason": f"El cliente escribió: {req.message[:150]}"},
                            "confirmationSummary": "Atención de una persona"}
             handoff = True
+            trace.repairs.append("forced_handoff")
             pending_action = PendingAction(**pending_raw)
         if handoff:
             _HANDOFF_WHATSAPP_CHATS.add(user_id)
         if user_id in _HANDOFF_WHATSAPP_CHATS:
             # Waiting for a person: no "¿Hay algo más…?" / "¿Te funcionó?" in any wording.
-            reply = _drop_dangling(_ANY_MORE_QUESTION.sub("", _CLOSING_RE.sub("", _OPTIONS_RE.sub("", reply))).strip()) or reply
+            reply = trace.repair("closing_in_handoff", reply, _drop_dangling(
+                _ANY_MORE_QUESTION.sub("", _CLOSING_RE.sub("", _OPTIONS_RE.sub("", reply))).strip()) or reply)
         if user_id in _HANDOFF_WHATSAPP_CHATS and "promo" not in req.message.lower():
-            reply = _without_promotions(reply) or _GOODBYE_FALLBACK
+            reply = trace.repair("without_promotions", reply, _without_promotions(reply) or _GOODBYE_FALLBACK)
         if _MORE_QUESTION in prev_reply.lower() and _answer_kind(req.message) == "no":
-            reply = _without_new_customer_promo(reply) or _GOODBYE_FALLBACK
+            reply = trace.repair("without_new_customer_promo", reply,
+                                 _without_new_customer_promo(reply) or _GOODBYE_FALLBACK)
         answers_feedback = _FEEDBACK_QUESTION in prev_reply.lower() and bool(_answer_kind(req.message))
         if (_closes_chat(prev_reply, req.message) or classified["outcome"] == "implicit_positive") \
                 and not answers_feedback and not pending_raw and "promo" not in req.message.lower():
             # A goodbye — or "en un rato paso" — never asks "¿Te funcionó?" /
             # "¿algo más?" back, nor sells (a first-purchase 2x1 to a returning
             # customer, 1 of 3 live runs, 2026-11-09).
-            reply = _goodbye_only(reply)
+            reply = trace.repair("goodbye_only", reply, _goodbye_only(reply))
         if not (_FEEDBACK_QUESTION in prev_reply.lower() and _answer_kind(req.message) == "yes"):
             # "¿Hay algo más…?" only follows a "sí" to "¿Te funcionó?": Gemini
             # added it to 5 of 12 plain answers (2026-11-09).
-            reply = _drop_dangling(_ANY_MORE_QUESTION.sub("", reply).strip()) or reply
-        reply = _fix_closing_options(reply)
+            reply = trace.repair("any_more_question", reply,
+                                 _drop_dangling(_ANY_MORE_QUESTION.sub("", reply).strip()) or reply)
+        reply = trace.repair("closing_options", reply, _fix_closing_options(reply))
         stage, feedback = _conversation_stage(prev_reply, req.message, reply,
                                               pending_action.capability if pending_action else None)
     else:
+        trace.error = "empty_reply"
         reply = "Perdón, se me complicó responderte. ¿Me lo puedes escribir de otra forma?"
         stage, feedback = "error", None
     outcome = None if stage == "error" else _message_outcome(

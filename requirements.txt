@@ -1,4 +1,8 @@
-google-adk>=0.3.0
+# Exact versions: ADK and google-genai change behavior between releases, and every deploy
+# installs from this file. These are the ones production has run since 2026-12-23. To upgrade:
+# change them here, run the tests and scripts/whatsapp_eval.py, and compare with the baseline.
+google-adk==2.17.1
+google-genai==3.12.0
 fastapi>=0.110.0
 uvicorn>=0.29.0
 # WebSocket support for uvicorn (/voice/twilio-stream)

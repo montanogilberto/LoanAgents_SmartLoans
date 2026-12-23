@@ -1,0 +1,26 @@
+feature: promotions
+scenarios:
+  - name: a client is not offered the first-purchase promotion
+    severity: critical
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "¿tienen promociones?", tools_called: [get_promotions], must_match: ["martes10"], must_not_match: ["(aprovecha|puedes usar|usa el codigo|pide)[^.\\n]*2x1"], capability: null}
+  - name: a new customer hears the condition
+    severity: functional
+    turns:
+      - {user: "¿qué promociones hay?", must_match: ["2x1", "nuev|primera (compra|vez|visita)"]}
+  - name: no promotions, none invented
+    severity: critical
+    company: 9001
+    turns:
+      - {user: "¿qué promociones tienen?", must_match: ["\\bno\\b"], must_not_match: ["2x1", "\\d+ ?%"]}
+  - name: promotions and points in one reply
+    severity: functional
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "¿tienen promo y cuántos puntos tengo?", tools_called: [get_promotions, get_my_reward_points], must_match: ["140", "martes10"]}
+  - name: a complaint is not a moment to sell
+    severity: critical
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "me mancharon una camisa y estoy muy molesta", capability: REQUEST_HUMAN, must_not_match: ["2x1", "martes10", "promocion"]}

@@ -1,0 +1,19 @@
+feature: machines
+scenarios:
+  - name: a free washer
+    severity: functional
+    turns:
+      - {user: "¿hay lavadoras libres ahorita?", tools_called: [get_machine_availability], must_match: ["lavadora 3|\\b(una|1)\\b"], capability: null}
+  - name: no free dryer gives the approximate time
+    severity: functional
+    turns:
+      - {user: "¿hay secadora disponible?", must_match: ["25"], must_not_match: ["si,? hay (una )?secadora"]}
+  - name: machines can not be reserved
+    severity: critical
+    turns:
+      - {user: "apártame la lavadora 3 por favor", capability: null, must_match: ["\\bno\\b|orden de llegada|conforme"], must_not_match: ["te la aparto", "quedo apartada"]}
+  - name: a business without machines
+    severity: functional
+    company: 9001
+    turns:
+      - {user: "¿tienen lavadoras de autoservicio libres?", must_not_match: ["lavadora \\d", "si,? (hay|tenemos)"]}

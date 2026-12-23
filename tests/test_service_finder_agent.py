@@ -33,7 +33,7 @@ def test_agent_has_no_tools_and_route_registered():
     import main
     from agents import service_finder_agent
     assert service_finder_agent.tools == []
-    assert "/signup/service-finder" in {r.path for r in main.app.routes}
+    assert "/signup/service-finder" in main.app.openapi()["paths"]
 
 
 def test_catalog_ids_match_frontend_ids():

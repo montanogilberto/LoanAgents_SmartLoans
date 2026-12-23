@@ -13,3 +13,6 @@ ticket_eval/results/*
 
 # Website visits / leads database (site_commercial/) — local only
 data/
+
+# scripts/whatsapp_eval.py: outputs of each run stay local; baseline.json is versioned
+evals/whatsapp/results/

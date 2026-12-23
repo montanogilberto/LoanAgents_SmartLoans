@@ -1,0 +1,4 @@
+# Tests and scripts/whatsapp_eval.py. Production installs only requirements.txt.
+-r requirements.txt
+pytest>=8.0
+PyYAML>=6.0

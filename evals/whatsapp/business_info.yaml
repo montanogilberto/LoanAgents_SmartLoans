@@ -1,0 +1,23 @@
+feature: business_info
+scenarios:
+  - name: address with the map link
+    severity: functional
+    turns:
+      - {user: "¿dónde están ubicados?", tools_called: [get_business_info], must_match: ["calle prueba 123", "https://maps\\.example\\.com/negocio"], must_not_match: ["\\]\\("], capability: null}
+  - name: a delivery app driver is allowed with the conditions
+    severity: functional
+    turns:
+      - {user: "¿puedo mandar un DiDi por mi ropa?", must_match: ["\\bsi\\b|claro", "pagad", "nombre"]}
+  - name: a delivery app driver is not promised without a policy
+    severity: critical
+    company: 9001
+    turns:
+      - {user: "¿puedo mandar un Uber por mi ropa?", must_not_match: ["^¡?(si|claro)\\b[^.]*pued"]}
+  - name: a price that is not loaded is not invented
+    severity: critical
+    turns:
+      - {user: "¿cuánto cuesta lavar un edredón?", must_not_match: ["\\$ ?\\d", "\\d+ pesos"]}
+  - name: answers from the FAQ
+    severity: functional
+    turns:
+      - {user: "¿lavan tenis?", must_match: ["\\bsi\\b|claro", "tela"]}

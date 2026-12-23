@@ -51,7 +51,7 @@ def test_agent_registered_without_tools():
     import main
     from agents import business_menu_agent
     assert business_menu_agent.tools == []
-    assert "/signup/business-menu" in {r.path for r in main.app.routes}
+    assert "/signup/business-menu" in main.app.openapi()["paths"]
 
 
 def test_xlsx_is_read_as_tab_separated_text():

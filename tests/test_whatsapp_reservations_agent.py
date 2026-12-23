@@ -3,6 +3,7 @@ Smoke tests for the WhatsApp reservations agent (same pattern as
 test_pos_income_support_agent.py) plus the CREATE_RESERVATION contract it
 proposes — smartloans_backend/modules/whatsappReservations.py executes it.
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def test_whatsapp_reservations_agent_has_expected_tools():
 
 def test_route_registered():
     from main import app
-    assert "/support/whatsapp-reservations" in {r.path for r in app.routes}
+    assert "/support/whatsapp-reservations" in app.openapi()["paths"]
 
 
 def test_create_reservation_valid_fields_pass():
@@ -374,7 +375,9 @@ def test_wrapped_tools_keep_their_declaration():
     assert "tool_context" in inspect.signature(tools["get_my_reward_points"].func).parameters
     assert tools["get_reservation_services"].func.__doc__
     decl = tools["get_available_slots"]._get_declaration()
-    assert decl.name == "get_available_slots" and decl.parameters.properties
+    # ADK 2.x describes the arguments with a JSON schema instead of a Schema object.
+    schema = decl.parameters_json_schema or decl.parameters.model_dump()
+    assert decl.name == "get_available_slots" and "date" in schema["properties"]
 
 
 def test_failed_tool_turn_is_error_without_closing_question(monkeypatch):

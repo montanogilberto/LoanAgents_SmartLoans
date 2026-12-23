@@ -7,8 +7,31 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # No real key and no backend: nothing here calls Gemini or production.
+      # The key only has to exist, because the agents are built on import.
+      GEMINI_API_KEY: not-a-real-key
+      SKIP_LIVE_TESTS: "1"
+      SMARTLOANS_BACKEND_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v2
+
+      - name: Set up Python version
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run the tests
+        run: python -m pytest -q tests/
+
   build:
     runs-on: ubuntu-latest
+    needs: test
 
     steps:
       - uses: actions/checkout@v2
