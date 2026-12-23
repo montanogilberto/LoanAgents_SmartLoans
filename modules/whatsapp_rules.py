@@ -199,21 +199,41 @@ def _message_outcome(prev_reply: str, message: str, capability: str | None,
 _ANY_MORE_QUESTION = re.compile(r"¿[^?¿]*\balgo más\b[^?¿]*\?", re.IGNORECASE)
 
 
+def _without_any_more_question(reply: str) -> str:
+    """The reply without "¿Hay algo más…?". When that was all it said (after sending the QR), the
+    question stays: removing it left an empty reply, and the backend sends nothing for one (2026-12-23)."""
+    rest = _ANY_MORE_QUESTION.sub("", reply).strip()
+    return (_drop_dangling(rest) if _OPTIONS_RE.sub("", rest).strip() else _OPTIONS_RE.sub("", reply).strip()) or reply
+
+
 # "Te responderán por aquí", "Ya pasé tu mensaje al equipo": a promise that a
 # person will follow up. Gemini made one without proposing REQUEST_HUMAN in 1
 # of 3 live runs (2026-11-07), so nobody was told — the route makes it true.
 # Not a promise: machines ("equipos") or "no podremos atenderte" — a closure notice
-# ("mantenimiento de equipos, por lo que no podremos atenderte") pushed staff (2026-12-16).
+# ("mantenimiento de equipos, por lo que no podremos atenderte") pushed staff (2026-12-16) —
+# nor "el QR es personal… desde el que nos escribes" (2026-12-23): only "el personal" is the staff.
 _PROMISES_A_PERSON = re.compile(
-    r"(\bequipo\b|alguien|una persona|encargad\w*|personal)(?:(?!\bno (?:pod|pued))[^.?!\n]){0,90}"
+    r"(\bequipo\b|alguien|una persona|encargad\w*|\b(?:el|nuestro|del|al) personal)(?:(?!\bno (?:pod|pued))[^.?!\n]){0,90}"
     r"(contact\w*|respond\w*|comunic\w*|avis\w*|atender\w*|atiend\w*|escrib\w*|revis\w*)"
     r"|(pas[eéo]|pasar|notifiqu\w*|notifiqué|avis[eé]) (tu|su) (mensaje|caso|aviso|reporte)", re.IGNORECASE)
+
+
+# Something the customer has to do or ask for first, so nobody was promised anything yet: "si necesitas
+# que el equipo lo revise, avísame…", "envía tu comprobante para que el equipo lo revise". Giving the
+# CLABE alerted the staff in 2 of 3 runs because of them (2026-12-23). A condition followed by a real
+# promise ("si necesitas algo más, el equipo te responderá") only loses the condition.
+_OFFER = re.compile(
+    r"\bsi\b(?:(?!\bya (?:le|les|lo|la|avis|pas|ped|notif)|\w+rán?\b)[^.;?!\n])*?, *(?:por favor,? |solo |sólo )?"
+    r"(?:av[ií]sa|dime|d[ií]nos|ind[ií]ca|escr[ií]be|h[aá]zme|h[aá]znos|con gusto te)[^.;?!\n]*"
+    r"|\bsi\b[^.,;?!\n]*"
+    r"|\b(?:env[ií]a|m[aá]nda|comp[aá]rte|compartir)(?:r|me|nos|lo|rme|rnos|rlo)?\b[^.;?!\n]{0,30}comprobante"
+    r"[^.;?!\n]*?para que[^.;?!\n]*", re.IGNORECASE)
 
 
 def _promises_a_person(reply: str) -> bool:
     """A statement (not an offer like "¿te paso con alguien?") that a person will follow up."""
     sentences = re.split(r"(?<=[.!?])\s+|\n+", reply or "")
-    return any(_PROMISES_A_PERSON.search(s) and "?" not in s for s in sentences)
+    return any(_PROMISES_A_PERSON.search(_OFFER.sub("", s)) and "?" not in s for s in sentences)
 
 
 _GOODBYE_FALLBACK = "¡Con gusto! Que estés muy bien. 😊"

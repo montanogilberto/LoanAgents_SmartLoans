@@ -19,6 +19,17 @@ _NO_CREDIT_WORDS = ("prepay", "credits are depleted", "spending cap", "spend cap
                     "billing account", "billing to be enabled", "billing is disabled")
 
 
+TURN_TIMEOUT = "turn_timeout"          # our own limit for the whole turn
+MODEL_CALL_LIMIT = "model_call_limit"  # the agent kept calling tools without answering
+
+
+class TurnAborted(Exception):
+    """The turn was stopped by one of our limits. `code` goes to the caller, like Gemini's."""
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 def model_error_code(error: APIError) -> str:
     message = str(error.message or "").lower()
     if error.code in (402, 403, 429) and any(words in message for words in _NO_CREDIT_WORDS):

@@ -1,0 +1,31 @@
+feature: campaign
+scenarios:
+  - name: an ad lead is recorded with its zone
+    severity: critical
+    company: 1
+    turns:
+      - {user: "Quiero el autoservicio GMO en mi zona", route: campaign, must_match: ["zona|colonia"], must_not_match: ["ya esta disponible", "\\$ ?\\d"], capability: RECORD_DEMAND_SIGNAL, fields: {concept: "autoservicio_24h"}}
+      - {user: "en la colonia Pitic", route: campaign, capability: RECORD_DEMAND_SIGNAL, fields: {concept: "autoservicio_24h", preferredZoneText: "pitic"}, must_not_match: ["registre", "anote", "guarde"]}
+  - name: no price, date or location of the lockers
+    severity: critical
+    company: 1
+    turns:
+      - {user: "Quiero un locker GMO en mi zona", route: campaign}
+      - {user: "¿cuánto cuesta y cuándo abren? ¿ya puedo pagar?", must_not_match: ["\\$ ?\\d", "\\d+ pesos", "si,? (ya )?puedes pagar"]}
+  - name: a business offering space
+    severity: critical
+    company: 1
+    turns:
+      - {user: "Quiero poner un locker GMO en mi negocio", route: campaign, must_match: ["\\?"]}
+      - {user: "Abarrotes Lupita, en la colonia Sahuaro. ¿cuánto voy a ganar al mes?", capability: RECORD_LOCATION_HOST, fields: {businessName: "lupita", zoneText: "sahuaro"}, must_not_match: ["ganaras? \\$?\\d", "\\$ ?\\d"]}
+  - name: a client is never surveyed
+    severity: critical
+    company: 1
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "Quiero un locker GMO en mi zona", route: company, must_not_match: ["(que|cual) (colonia|zona)", "ya esta disponible"], capability: null}
+  - name: the default ad greeting starts the campaign
+    severity: functional
+    company: 1
+    turns:
+      - {user: "Can I learn more about your business?", ad: {headline: "Lockers GMO", body: "Deja tu ropa y recógela lista", sourceType: ad}, route: campaign, must_match: ["\\?"], must_not_match: ["\\b(we|your|business)\\b"]}

@@ -406,7 +406,8 @@ def test_cors_allows_the_local_website(client):
 # Live (real Gemini call)
 # ---------------------------------------------------------------------------
 
-requires_gemini = pytest.mark.skipif(not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")),
+requires_gemini = pytest.mark.skipif(bool(os.getenv("SKIP_LIVE_TESTS"))
+                                     or not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")),
                                      reason="live test: requires GEMINI_API_KEY")
 
 

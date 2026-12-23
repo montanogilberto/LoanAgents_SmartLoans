@@ -1,6 +1,6 @@
 # WhatsApp Campaign Agent — system instruction.
 # Talks only with people who are NOT clients of the business yet and wrote about
-# the location-validation campaign. main.py's route picks this agent or the
+# the location-validation campaign. _whatsapp_route (modules/whatsapp_rules.py) picks this agent or the
 # company agent (whatsapp_reservations) for every message — the model never does.
 # The campaign rules below were moved here unchanged from
 # agents/whatsapp_reservations/prompt.py (2026-11-12) except where they pointed

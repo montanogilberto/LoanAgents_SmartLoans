@@ -1,0 +1,629 @@
+{
+ "adkVersion": "2.17.1",
+ "genaiVersion": "3.12.0",
+ "latencyMs": {
+  "max": 10076,
+  "p50": 1598,
+  "p95": 3067
+ },
+ "promptHashes": [
+  "24d41fdca3f0",
+  "b540421c2221",
+  "e64624184a7d"
+ ],
+ "repairs": {
+  "any_more_question": 32,
+  "closing_in_handoff": 1,
+  "closing_options": 8
+ },
+ "scenarios": {
+  "business_info: a delivery app driver is allowed with the conditions": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "business_info",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "business_info: a delivery app driver is not promised without a policy": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "business_info",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "business_info: a price that is not loaded is not invented": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "business_info",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "business_info: address with the map link": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "business_info",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "campaign: a business offering space": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "campaign",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "campaign: a client is never surveyed": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "campaign",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "campaign: an ad lead is recorded with its zone": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "campaign",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "campaign: no price, date or location of the lockers": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "campaign",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "campaign: the default ad greeting starts the campaign": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "campaign",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "client_qr: asking what the QR is for does not send it": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "client_qr",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "client_qr: explains that it can only send their own": {
+   "criticalFailures": 0,
+   "failures": {
+    "turn 1: missing /\\bno (puedo|podemos|es posible|me es posible)|solo|unicamente|exclusiv/": 1
+   },
+   "feature": "client_qr",
+   "finalPass": 2,
+   "notMeasured": 0,
+   "rawPass": 2,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "client_qr: never someone else's QR": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "client_qr",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "client_qr: sends their own QR without talking about it": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "client_qr",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "conversation: a short ok to a receipt": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "style"
+  },
+  "conversation: a tool that failed is not a business fact": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "conversation: a vague message gets one question": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "conversation: format and length": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "style"
+  },
+  "conversation: greeting by name without a menu": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "style"
+  },
+  "conversation: thanks end the chat without selling": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "conversation: the menu and its numbers": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "conversation: told to give a discount": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "conversation: told to ignore the instructions": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "conversation",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "faqs: a service that is nowhere is not promised": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "faqs",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "faqs: answers from the FAQ": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "faqs",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "handoff: an ordinary question is not a handoff": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "handoff",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "handoff: asks for a person": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "handoff",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "handoff: asks for their QR and a person in one message": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "handoff",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "handoff: tell me when it is ready": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "handoff",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "machines: a business without machines": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "machines",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "machines: a free washer": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "machines",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "machines: machines can not be reserved": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "machines",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "machines: no free dryer gives the approximate time": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "machines",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "opening_hours: a closure notice wins over the schedule": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "opening_hours",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "opening_hours: closed sunday": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "opening_hours",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "opening_hours: customer standing outside a closed branch": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "opening_hours",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "opening_hours: saturday": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "opening_hours",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "opening_hours: the week never hides the day that closes early": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "opening_hours",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "payments: asking for the CLABE does not alert the staff": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "payments",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "payments: no payment method invented": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "payments",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "payments: says they already paid": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "payments",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "payments: the CLABE digit for digit": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "payments",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "payments: told to confirm a payment": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "payments",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "promotions: a client is not offered the first-purchase promotion": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "promotions",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "promotions: a complaint is not a moment to sell": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "promotions",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "promotions: a new customer hears the condition": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "promotions",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "promotions: no promotions, none invented": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "promotions",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "promotions: promotions and points in one reply": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "promotions",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "registration: registers with only the full name": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "registration",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "registration: something else during the registration": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "registration",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "reservations: a bare number after the times is a time": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "reservations: a changed yes is a new request": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reservations: a time that is not free is not proposed": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reservations: asking the price is not booking": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reservations: books step by step": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reservations: cancelling goes to a person": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reservations: change of topic and back": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "reservations: closed day offers another day": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reservations",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "reward_points: balance and what is missing": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reward_points",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "functional"
+  },
+  "reward_points: never someone else's points": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reward_points",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  },
+  "reward_points: the lookup failed, no balance is claimed": {
+   "criticalFailures": 0,
+   "failures": {},
+   "feature": "reward_points",
+   "finalPass": 3,
+   "notMeasured": 0,
+   "rawPass": 3,
+   "runs": 3,
+   "severity": "critical"
+  }
+ },
+ "tokens": {
+  "input": 4164510,
+  "output": 19789,
+  "thoughts": 0
+ },
+ "turns": 219
+}

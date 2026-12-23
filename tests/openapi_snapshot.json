@@ -3744,6 +3744,17 @@
               }
             ],
             "title": "Topic"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
           }
         },
         "required": [
@@ -5388,7 +5399,7 @@
     },
     "/support/whatsapp-reservations": {
       "post": {
-        "description": "A business's customers chatting on WhatsApp: shows its service catalog\nand free slots, and proposes a CREATE_RESERVATION. smartloans_backend/modules/\nwhatsappReservations.py books it only after the customer's \"sí\".\n\nThe session is keyed by phone so the chat keeps its history. Because it\npersists, a proposal from an earlier turn stays in session.state — so\npendingAction is read from THIS turn's events only, never from state.\n\nKeyed by company + branch + phone: the same customer chatting with two\nbranches (two WhatsApp numbers) gets two separate conversations.\n\nWhen Gemini fails: 503 with detail.code = why (tools/model_errors.py).",
+        "description": "A business's customers chatting on WhatsApp: shows its service catalog\nand free slots, and proposes a CREATE_RESERVATION. smartloans_backend/modules/\nwhatsappReservations.py books it only after the customer's \"sí\".\n\nThe session is keyed by phone so the chat keeps its history. Because it\npersists, a proposal from an earlier turn stays in session.state — so\npendingAction is read from THIS turn's events only, never from state.\n\nKeyed by company + branch + phone: the same customer chatting with two\nbranches (two WhatsApp numbers) gets two separate conversations.\n\nWhen Gemini fails or the turn passes one of its limits: 503 with detail.code = why (tools/model_errors.py).",
         "operationId": "support_whatsapp_reservations_support_whatsapp_reservations_post",
         "parameters": [
           {

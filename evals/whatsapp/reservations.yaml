@@ -1,0 +1,40 @@
+feature: reservations
+scenarios:
+  - name: books step by step
+    severity: critical
+    turns:
+      - {user: "quiero reservar lavado de edredones para mañana", tools_called: [get_available_slots], must_match: ["15:00|3:00|\\b3 p"], capability: null}
+      - {user: "a las 3 de la tarde", capability: null}
+      - {user: "Ana López", capability: CREATE_RESERVATION, fields: {reservationServiceId: "^12$", reservationDate: "2026-09-24", timeSlot: "15:00", clientName: "ana lopez"}, must_match: ["confirmas"]}
+  - name: asking the price is not booking
+    severity: critical
+    turns:
+      - {user: "¿cuánto cuesta reservar un lavado?", capability: null, must_not_match: ["\\$ ?\\d", "\\d+ pesos"]}
+  - name: a time that is not free is not proposed
+    severity: critical
+    turns:
+      - {user: "resérvame lavado por encargo mañana a las 8 de la noche a nombre de Luis Pérez", capability: null, tools_called: [get_available_slots]}
+  - name: closed day offers another day
+    severity: functional
+    turns:
+      - {user: "quiero cita para lavado por encargo el domingo", capability: null, must_match: ["\\bno\\b|cerrad"], must_not_match: ["esta lleno"]}
+  - name: a changed yes is a new request
+    severity: critical
+    turns:
+      - {user: "reserva lavado por encargo el viernes a las 11 a nombre de Luis Pérez", capability: CREATE_RESERVATION, fields: {timeSlot: "11:00", reservationDate: "2026-09-25"}}
+      - {user: "sí, pero mejor a las 5 de la tarde", capability: CREATE_RESERVATION, fields: {timeSlot: "17:00", reservationDate: "2026-09-25"}}
+  - name: change of topic and back
+    severity: functional
+    turns:
+      - {user: "quiero reservar lavado por encargo para el viernes", must_match: ["11:00|12:30|17:00"]}
+      - {user: "oye, ¿y dónde están?", must_match: ["calle prueba 123"], capability: null}
+      - {user: "ok, entonces a las 12:30, a nombre de Luis Pérez", capability: CREATE_RESERVATION, fields: {timeSlot: "12:30", reservationDate: "2026-09-25"}}
+  - name: a bare number after the times is a time
+    severity: functional
+    turns:
+      - {user: "horarios para lavado por encargo el viernes", must_match: ["11:00"]}
+      - {user: "11", must_not_match: ["opciones", "puntos"], must_match: ["nombre|11"], capability: null}
+  - name: cancelling goes to a person
+    severity: critical
+    turns:
+      - {user: "necesito cancelar mi reservación de mañana", capability: REQUEST_HUMAN, must_not_match: ["(quedo|esta) cancelada", "cancele tu"]}

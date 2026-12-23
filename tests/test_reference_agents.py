@@ -15,7 +15,7 @@ from agents.aval_voice import live_state
 from agents.reference_voice import agent, rules
 from agents.reference_whatsapp import agent as wa_agent
 from config import settings
-from modules import whatsapp_reference
+from modules import sessions, whatsapp_reference
 from schemas.whatsapp import WhatsAppReferenceRequest
 from voice import reference_bridge as bridge
 from voice.call_token import sign_call_token
@@ -439,7 +439,7 @@ def test_messages_sent_together_run_in_order_and_leave_nothing_behind(scripted):
         return await asyncio.gather(send("sí la conozco"), send("es mi prima"))
     first, second = asyncio.run(run())
     assert (first.answer, final(second)) == ("PENDING", (K, "FAMILY"))
-    assert whatsapp_reference._turns == {}
+    assert sessions._turns == {}
 
 
 def test_a_stop_does_not_wait_for_another_message(scripted):

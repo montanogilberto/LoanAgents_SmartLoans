@@ -162,7 +162,7 @@ CONTRACTS: dict[str, Contract] = {
     ),
     "REQUEST_HUMAN": Contract(
         capability="REQUEST_HUMAN",
-        description="agents/whatsapp_reservations — customer wants a person, or the agent can't help; the backend pauses the bot in that chat and pushes the POS (no confirmation step)",
+        description="agents/whatsapp_reservations — customer wants a person, or the agent can't help; the backend pushes the POS and the agent keeps answering (no confirmation step)",
         fields=(
             FieldSpec("reason", str, required=True),
         ),

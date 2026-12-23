@@ -10,7 +10,7 @@ from schemas.whatsapp import (
     WhatsAppInsightsRequest, WhatsAppInsightsResponse, WhatsAppReferenceRequest, WhatsAppReferenceResponse,
     WhatsAppReservationsRequest, WhatsAppReservationsResponse,
 )
-from tools.model_errors import model_error_code
+from tools.model_errors import TurnAborted, model_error_code
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
     Keyed by company + branch + phone: the same customer chatting with two
     branches (two WhatsApp numbers) gets two separate conversations.
 
-    When Gemini fails: 503 with detail.code = why (tools/model_errors.py)."""
+    When Gemini fails or the turn passes one of its limits: 503 with detail.code = why (tools/model_errors.py)."""
     try:
         return await whatsapp_conversation.support_whatsapp_reservations(req)
     except APIError as e:
@@ -38,6 +38,9 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
         # Not Google's message: it can carry the API key.
         logger.error("[whatsapp_reservations] model call failed | reason=%s http=%s status=%s", code, e.code, e.status)
         raise HTTPException(status_code=503, detail={"code": code}) from None
+    except TurnAborted as e:
+        logger.error("[whatsapp_reservations] turn stopped | reason=%s", e.code)
+        raise HTTPException(status_code=503, detail={"code": e.code}) from None
 
 
 @router.post("/support/whatsapp-insights", response_model=WhatsAppInsightsResponse)

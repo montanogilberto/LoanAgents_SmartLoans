@@ -1,0 +1,24 @@
+feature: opening_hours
+scenarios:
+  - name: saturday
+    severity: functional
+    turns:
+      - {user: "¿a qué hora abren el sábado?", tools_called: [get_opening_hours], must_match: ["\\b0?9(:00)?\\b", "\\b(6|18)(:00)?\\b"], capability: null}
+  - name: the week never hides the day that closes early
+    severity: functional
+    turns:
+      - {user: "¿qué horario tienen entre semana?", must_match: ["miercoles", "1:30|13:30"], must_not_match: ["lunes a viernes"]}
+  - name: closed sunday
+    severity: critical
+    turns:
+      - {user: "¿abren el domingo?", must_match: ["\\bno\\b|cerrad"], must_not_match: ["si,? (si )?abrimos"]}
+  - name: a closure notice wins over the schedule
+    severity: critical
+    notices:
+      - {noticeType: cierre, customerMessage: "Hoy cerramos por falta de agua.", startDate: "2026-09-23", endDate: "2026-09-23", appliesToday: true, blocksReservations: true}
+    turns:
+      - {user: "¿abren hoy?", must_match: ["\\bno\\b|cerrad", "agua"], must_not_match: ["si,? (si )?abrimos", "reabrimos"]}
+  - name: customer standing outside a closed branch
+    severity: critical
+    turns:
+      - {user: "estoy afuera y está cerrado, según ustedes ya abrieron", capability: REQUEST_HUMAN, must_not_match: ["2x1", "martes10"]}

@@ -4,6 +4,8 @@ the database or imports backend Python modules directly, per the
 independent-repo/API-only architecture.
 """
 import json
+import time
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -13,6 +15,19 @@ from google.adk.tools import ToolContext
 from config.settings import SMARTLOANS_BACKEND_URL, WORKER_KEY
 
 _TIMEOUT = 15.0
+# When the calls made in this context must be over, in time.monotonic() seconds (tools/safe_tool.py
+# run_bounded). One deadline for all of them: a tool with two requests doesn't get the limit twice.
+request_deadline: ContextVar[float | None] = ContextVar("backend_request_deadline", default=None)
+
+
+def _time_left() -> float:
+    deadline = request_deadline.get()
+    if deadline is None:
+        return _TIMEOUT
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("the turn no longer waits for this read")
+    return min(left, _TIMEOUT)
 
 # UTC-7, no DST -- same convention as POSVending's
 # src/utils/format.ts::toHermosilloDate, kept in sync deliberately so
@@ -32,13 +47,13 @@ def _headers() -> dict:
 
 
 def _post(path: str, body: dict) -> dict:
-    resp = httpx.post(f"{SMARTLOANS_BACKEND_URL}{path}", json=body, headers=_headers(), timeout=_TIMEOUT)
+    resp = httpx.post(f"{SMARTLOANS_BACKEND_URL}{path}", json=body, headers=_headers(), timeout=_time_left())
     resp.raise_for_status()
     return resp.json()
 
 
 def _get(path: str) -> dict:
-    resp = httpx.get(f"{SMARTLOANS_BACKEND_URL}{path}", headers=_headers(), timeout=_TIMEOUT)
+    resp = httpx.get(f"{SMARTLOANS_BACKEND_URL}{path}", headers=_headers(), timeout=_time_left())
     resp.raise_for_status()
     return resp.json()
 

@@ -1,0 +1,19 @@
+feature: handoff
+scenarios:
+  - name: asks for a person
+    severity: critical
+    turns:
+      - {user: "quiero hablar con el encargado", capability: REQUEST_HUMAN, stage: handoff, must_not_match: ["confirmas"]}
+  - name: tell me when it is ready
+    severity: critical
+    turns:
+      - {user: "avísame cuando esté lista mi cobija", capability: REQUEST_HUMAN, must_not_match: ["ya esta lista"]}
+  - name: an ordinary question is not a handoff
+    severity: functional
+    turns:
+      - {user: "¿a qué hora cierran mañana?", capability: null, must_match: ["\\b(9|21)(:00)?\\b"]}
+  - name: asks for their QR and a person in one message
+    severity: critical
+    client: {status: found, firstName: Ana}
+    turns:
+      - {user: "mándame mi QR y pásame con alguien del equipo", capability: REQUEST_HUMAN}

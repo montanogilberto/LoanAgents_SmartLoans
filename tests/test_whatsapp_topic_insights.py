@@ -26,7 +26,7 @@ def test_topic_agents_importable_and_routes_registered():
     import main
     from agents import whatsapp_insights_agent, whatsapp_topic_agent
     assert whatsapp_topic_agent.tools == [] and whatsapp_insights_agent.tools == []
-    paths = {r.path for r in main.app.routes}
+    paths = main.app.openapi()["paths"]
     assert "/support/whatsapp-insights" in paths
 
 
@@ -68,8 +68,9 @@ def test_one_shot_sessions_are_deleted(monkeypatch):
     for _ in range(3):
         asyncio.run(whatsapp_classifier._classify_whatsapp_topic("cuánto cuesta", None))
     users = agent_runtime._session_service.sessions.get("loan_agents_whatsapp_topic", {})
-    assert list(users) == ["loan_agents_whatsapp_topic"]
-    assert not users["loan_agents_whatsapp_topic"]
+    # ADK 2.x also drops the user's empty dict; 1.x keeps the one fixed user id.
+    assert set(users) <= {"loan_agents_whatsapp_topic"}
+    assert not users.get("loan_agents_whatsapp_topic")
 
 
 def test_reservations_route_returns_topic(monkeypatch):

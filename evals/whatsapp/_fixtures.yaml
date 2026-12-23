@@ -1,0 +1,58 @@
+# What the tools answer in the evals. A scenario overrides one with `tools:`; "unavailable" = it failed.
+# Today is Wednesday 2026-09-23, 10:00.
+default:
+  get_reservation_services:
+    - {reservationServiceId: 11, name: Lavado por encargo, description: Ropa lavada y doblada, durationMinutes: 45}
+    - {reservationServiceId: 12, name: Lavado de edredones, description: Edredones y cobijas, durationMinutes: 45}
+  get_opening_hours:
+    - {weekday: lunes, openTime: "10:00", closeTime: "21:00"}
+    - {weekday: martes, openTime: "10:00", closeTime: "21:00"}
+    - {weekday: miércoles, openTime: "10:00", closeTime: "13:30"}
+    - {weekday: jueves, openTime: "10:00", closeTime: "21:00"}
+    - {weekday: viernes, openTime: "10:00", closeTime: "21:00"}
+    - {weekday: sábado, openTime: "09:00", closeTime: "18:00"}
+  get_available_slots:            # by weekday; the runner builds the tool's answer
+    lunes: ["12:00", "16:00"]
+    martes: ["12:00", "16:00"]
+    miércoles: ["11:30", "12:15"]
+    jueves: ["10:00", "10:45", "15:00", "16:30"]
+    viernes: ["11:00", "12:30", "17:00"]
+    sábado: ["10:00", "13:00"]
+  get_promotions:
+    - {code: 2X1, name: 2x1 en lavado, promoType: bogo, description: 2x1 en todos los servicios, firstPurchaseOnly: true}
+    - {code: MARTES10, name: Martes de descuento, promoType: percent, description: 10% de descuento los martes, firstPurchaseOnly: false}
+  get_business_info:
+    address: Calle Prueba 123, Centro
+    city: Hermosillo
+    mapsUrl: https://maps.example.com/negocio
+    phone: "6620000000"
+    websiteUrl: https://negocio.example.com
+    paymentMethods: "Efectivo y tarjeta en sucursal. Transferencia: CLABE 012345678901234567, Banco Prueba, a nombre de Negocio de Prueba SA."
+    pickupPolicy: Pueden mandar un repartidor de app por su pedido si ya está pagado; que dé el nombre del cliente.
+  get_faqs:
+    - {question: "¿Aceptan tenis?", answer: "Sí, lavamos tenis de tela."}
+  get_my_reward_points:
+    status: found
+    firstName: Ana
+    balance: 140
+    lifetimeEarned: 300
+    redeemable:
+      - {name: $10 de descuento, rewardType: discount_fixed, requiredPoints: 200, canRedeemNow: false}
+      - {name: Lavado gratis, rewardType: free_product, requiredUnits: 4, unitsAvailable: 2, canRedeemNow: false}
+  get_machine_availability:
+    status: ok
+    available: 1
+    inUse: 2
+    outOfService: 0
+    noData: 0
+    machines:
+      - {name: Lavadora 3, type: Lavadora, state: disponible, minutesLeft: null}
+      - {name: Lavadora 1, type: Lavadora, state: en_uso, minutesLeft: 12}
+      - {name: Secadora 1, type: Secadora, state: en_uso, minutesLeft: 25}
+  get_my_registration: {status: not_found}
+companies:
+  9001:                           # a business without machines or promotions
+    get_promotions: []
+    get_machine_availability: {status: no_machines}
+    get_business_info: {address: Av. Ficticia 9, city: Hermosillo}
+    get_faqs: []

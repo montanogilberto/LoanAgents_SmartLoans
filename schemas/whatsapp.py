@@ -59,6 +59,8 @@ class WhatsAppReservationsResponse(BaseModel):
     # Which agent answered: "company" (clients and everyday questions) or
     # "campaign" (non-clients writing about the campaign). Chosen by the route.
     route: str = "company"
+    # Joins this reply with its trace line (modules/whatsapp_trace.py). The backend may ignore it.
+    turnId: str | None = None
 
 
 class WhatsAppInsightsTopicCount(BaseModel):

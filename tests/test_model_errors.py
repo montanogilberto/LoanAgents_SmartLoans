@@ -57,10 +57,13 @@ def test_route_answers_503_with_the_reason_and_never_logs_googles_text(monkeypat
 
 @pytest.mark.parametrize("http, calls", [(503, 2), (429, 1)])
 def test_only_a_passing_failure_is_retried(monkeypatch, http, calls):
-    """Through the real Gemini client, with only the HTTP transport faked."""
+    """Through the real Gemini client against a local server: which HTTP library the client
+    uses changes between google-genai versions, so none of them is faked."""
     import asyncio
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    import httpx
     from google.adk.models.llm_request import LlmRequest
     from google.genai import types
     from google.genai.errors import APIError
@@ -68,19 +71,35 @@ def test_only_a_passing_failure_is_retried(monkeypatch, http, calls):
 
     seen = []
 
-    async def send(self, request, **_):
-        seen.append(request.url.path)
-        return httpx.Response(http, request=request, json={"error": {"code": http, "message": "x", "status": "X"}})
+    class Failing(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(self.path)
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            body = json.dumps({"error": {"code": http, "message": "x", "status": "X"}}).encode()
+            self.send_response(http)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Failing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
-    monkeypatch.setattr(httpx.AsyncClient, "send", send)
-    monkeypatch.setattr("google.genai._api_client.has_aiohttp", False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    model = gemini_with_retry("gemini-2.5-flash")
+    model.base_url = f"http://127.0.0.1:{server.server_port}"
 
     async def run():
         req = LlmRequest(model="gemini-2.5-flash", contents=[types.Content(role="user", parts=[types.Part(text="hola")])])
-        async for _ in gemini_with_retry("gemini-2.5-flash").generate_content_async(req):
+        async for _ in model.generate_content_async(req):
             pass
 
-    with pytest.raises(APIError):
-        asyncio.run(run())
+    try:
+        with pytest.raises(APIError):
+            asyncio.run(run())
+    finally:
+        server.shutdown()
+        server.server_close()
     assert len(seen) == calls
