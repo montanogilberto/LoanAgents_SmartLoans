@@ -25,6 +25,21 @@ logger = logging.getLogger("whatsapp_trace")
 logger.setLevel(logging.INFO)
 
 
+
+class _CountRetries(logging.Filter):
+    """google-genai retries a 5xx on its own and only says so in this INFO line. Counted for the
+    turn, then dropped unless the app logs INFO: without it a slow turn can't be explained."""
+    def filter(self, record) -> bool:
+        trace = current.get()
+        if trace is not None and str(record.msg).startswith("Retrying"):
+            trace.model_retries += 1
+        return record.levelno >= logging.getLogger().getEffectiveLevel()
+
+
+_genai_logger = logging.getLogger("google_genai._api_client")
+_genai_logger.setLevel(logging.INFO)
+_genai_logger.addFilter(_CountRetries())
+
 _ADK_VERSION = version("google-adk")
 
 # The turn that just ran in this context. scripts/whatsapp_eval.py reads raw_reply from it:
@@ -69,6 +84,10 @@ class TurnTrace:
         self.proposed: list[str] = []
         self.refused: list[str] = []
         self.error: str | None = None
+        self.model_retries = 0
+        self.model_calls_ms: list[int] = []
+        self._queue_seconds = 0.0
+        self._mark = time.monotonic()        # when the model call in course began
         self._start = time.monotonic()
         self._calls_at: float | None = None
         self._tool_seconds = 0.0
@@ -78,15 +97,26 @@ class TurnTrace:
         self._fields = {"companyId": company_id, "branchId": branch_id}
         self._session_key = session_key
 
+    def seconds(self) -> float:
+        return time.monotonic() - self._start
+
+    def started(self) -> None:
+        """This customer's previous message is answered; this one begins."""
+        self._queue_seconds = self.seconds()
+
     @_never_break
     def agent(self, runner, route: str) -> None:
         self._fields.update(route=route, agentName=runner.agent.name,
                             promptHash=prompt_hash(runner.agent, self._fields["companyId"]))
+        self._mark = time.monotonic()
 
     @_never_break
     def event(self, event) -> None:
         now = time.monotonic()
         self._usage.add(event)
+        if getattr(event, "usage_metadata", None):
+            self.model_calls_ms.append(int((now - self._mark) * 1000))
+            self._mark = now
         self._fields["modelVersion"] = getattr(event, "model_version", None) or self._fields.get("modelVersion")
         parts = (event.content and event.content.parts) or []
         calls = [p.function_call for p in parts if p.function_call]
@@ -98,6 +128,8 @@ class TurnTrace:
                     # The model wrote it: only a known name goes to the log.
                     self._capabilities[call.id] = name if name in CONTRACTS else "unknown"
         responses = [p.function_response for p in parts if p.function_response]
+        if responses:
+            self._mark = now
         if responses and self._calls_at is not None:
             # Calls of one step share its time: that is what the customer waited.
             seconds, self._calls_at = now - self._calls_at, None
@@ -129,8 +161,10 @@ class TurnTrace:
             "capabilitiesProposed": self.proposed,
             "capabilitiesRefused": self.refused,
             "repairs": self.repairs,
-            "latencyMs": {"total": int((time.monotonic() - self._start) * 1000),
+            "latencyMs": {"total": int(self.seconds() * 1000), "queue": int(self._queue_seconds * 1000),
                           "model": int(self._model_seconds * 1000), "tools": int(self._tool_seconds * 1000)},
+            "modelCallsMs": self.model_calls_ms,
+            "modelRetries": self.model_retries,
             "tokens": {"input": self._usage.input_tokens, "output": self._usage.output_tokens,
                        "thoughts": self._usage.thoughts_tokens},
             "errorCode": self.error,

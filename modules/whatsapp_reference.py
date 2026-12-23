@@ -2,11 +2,9 @@
 X-Worker-Key; it stores the answer. A stop, a refusal or "no lo conozco" is decided in code, without the model."""
 from __future__ import annotations
 
-import asyncio
 import hmac
 import json
 import time
-from contextlib import asynccontextmanager
 
 from fastapi import Header, HTTPException
 from google.genai.types import Content, Part
@@ -15,13 +13,11 @@ from agents.reference_voice import rules
 from agents.reference_whatsapp import reference_whatsapp_agent
 from config import settings
 from metering import MeteredRunner
-from modules.sessions import _drop_session, _get_or_create_pos_session, _session_service
+from modules.sessions import _drop_session, _get_or_create_pos_session, _one_at_a_time, _session_service
 from schemas.whatsapp import WhatsAppReferenceRequest, WhatsAppReferenceResponse
 
 APP_NAME = "loan_agents_reference_whatsapp"
 _IDLE_SECONDS = 48 * 60 * 60      # the time a reference has to answer before the next channel
-# user_id → (lock, requests holding or waiting for it). In process, like the sessions.
-_turns: dict[str, tuple[asyncio.Lock, int]] = {}
 
 _runner = MeteredRunner(agent=reference_whatsapp_agent, app_name=APP_NAME, session_service=_session_service)
 
@@ -43,23 +39,8 @@ async def whatsapp_reference(req: WhatsAppReferenceRequest) -> WhatsAppReference
     if rules.refuses(req.message):
         return WhatsAppReferenceResponse(answer=rules.REFUSED)
     # Two messages sent together arrive as two requests: one at a time per person, in order.
-    async with _turn(f"reference-{req.companyId}-{req.referenceId}") as user_id:
+    async with _one_at_a_time(f"reference-{req.companyId}-{req.referenceId}") as user_id:
         return await _answer(req, user_id)
-
-
-@asynccontextmanager
-async def _turn(user_id: str):
-    lock, waiting = _turns.get(user_id) or (asyncio.Lock(), 0)
-    _turns[user_id] = (lock, waiting + 1)
-    try:
-        async with lock:
-            yield user_id
-    finally:
-        lock, waiting = _turns[user_id]
-        if waiting == 1:
-            del _turns[user_id]
-        else:
-            _turns[user_id] = (lock, waiting - 1)
 
 
 async def _answer(req: WhatsAppReferenceRequest, user_id: str) -> WhatsAppReferenceResponse:

@@ -8,6 +8,8 @@ import logging
 import time
 from datetime import datetime, timedelta, timezone
 
+from google.adk.agents.invocation_context import LlmCallsLimitExceededError
+from google.adk.agents.run_config import RunConfig
 from google.genai.errors import APIError
 from google.genai.types import Content, Part
 
@@ -16,6 +18,7 @@ from modules.agent_runtime import (
 )
 from modules.whatsapp_classifier import _classify_whatsapp_message
 from modules import whatsapp_trace
+from modules.sessions import _one_at_a_time, _restore_session
 from modules.whatsapp_rules import (
     _answer_kind, _ANY_MORE_QUESTION, _clean_customer_name, _closes_chat, _CLOSING_RE, _conversation_stage,
     _drop_dangling, _FEEDBACK_QUESTION, _fix_closing_options, _GOODBYE_FALLBACK, _goodbye_only, _has_thanks,
@@ -24,7 +27,7 @@ from modules.whatsapp_rules import (
 )
 from schemas.common import PendingAction
 from schemas.whatsapp import WhatsAppReservationsRequest, WhatsAppReservationsResponse
-from tools.model_errors import model_error_code
+from tools.model_errors import MODEL_CALL_LIMIT, TURN_TIMEOUT, model_error_code, TurnAborted
 from tools.operational_notices import context_notices, fetch_active_notices
 
 # Same logger name as before the split, so Azure log lines and searches don't change.
@@ -52,6 +55,13 @@ _WEEKDAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado",
 _WHATSAPP_SESSION_IDLE_SECONDS = 6 * 60 * 60
 
 
+# The backend gives up at 30 s. Stopping before it means a controlled answer and a chat that
+# doesn't remember a reply nobody received. Includes the wait for this customer's previous message.
+_TURN_SECONDS = 25.0
+_MAX_MODEL_CALLS = 8       # per turn, the retry of an empty reply included
+_EMPTY_RETRY_SECONDS = 5.0  # with less than this left, the retry wouldn't finish
+
+
 _CLIENT_STATUSES = ("found", "not_found", "ambiguous", "unavailable")
 
 
@@ -62,9 +72,20 @@ async def support_whatsapp_reservations(req: WhatsAppReservationsRequest) -> Wha
     whatsapp_trace.current.set(trace)
     response = None
     try:
-        response = await _turn(req, user_id, trace)
+        async with asyncio.timeout(_TURN_SECONDS) as limit:
+            async with _one_at_a_time(user_id):
+                trace.started()
+                response = await _turn(req, user_id, trace)
         response.turnId = trace.turn_id
         return response
+    except TimeoutError as e:
+        trace.error = TURN_TIMEOUT if limit.expired() else type(e).__name__
+        if limit.expired():
+            raise TurnAborted(TURN_TIMEOUT) from None
+        raise
+    except TurnAborted as e:
+        trace.error = e.code
+        raise
     except APIError as e:
         trace.error = model_error_code(e)
         raise
@@ -163,37 +184,48 @@ async def _turn(req: WhatsAppReservationsRequest, user_id: str,
     reply = ""
     failed_tools = set()  # read tools that answered "unavailable" (tools/safe_tool.py) and weren't retried OK
     run_started = time.monotonic()
-    for attempt in range(2):
-        texts = []
-        async for event in runner.run_async(user_id=user_id, session_id=session.id, new_message=message,
-                                            state_delta={"wa_route": route, "wa_client_status": client_status}):
-            trace.event(event)
-            delta = event.actions.state_delta if event.actions else {}
-            if "pending_action" in delta:
-                pending_raw = delta["pending_action"]
-            for call in (p.function_response for p in ((event.content and event.content.parts) or [])
-                         if p.function_response):
-                if isinstance(call.response, dict) and call.response.get("status") == "unavailable" and "error" in call.response:
-                    failed_tools.add(call.name)
-                else:
-                    failed_tools.discard(call.name)
-            if not event.partial and event.content and event.content.role == "model" and event.content.parts:
-                text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False)).strip()
-                if text:
-                    texts.append(text)
-        reply = "\n\n".join(texts)
-        if reply:
-            break
-        message = Content(role="user", parts=[Part(text=(
-            "(Mensaje interno del sistema, no del cliente: tu respuesta anterior quedó vacía. "
-            "Responde ahora al último mensaje del cliente siguiendo tus instrucciones.)"))])
+    model_calls = 0
+    try:
+        for attempt in range(2):
+            texts = []
+            async for event in runner.run_async(user_id=user_id, session_id=session.id, new_message=message,
+                                                state_delta={"wa_route": route, "wa_client_status": client_status},
+                                                run_config=RunConfig(max_llm_calls=_MAX_MODEL_CALLS - model_calls)):
+                trace.event(event)
+                model_calls += bool(getattr(event, "usage_metadata", None))
+                delta = event.actions.state_delta if event.actions else {}
+                if "pending_action" in delta:
+                    pending_raw = delta["pending_action"]
+                for call in (p.function_response for p in ((event.content and event.content.parts) or [])
+                             if p.function_response):
+                    if isinstance(call.response, dict) and call.response.get("status") == "unavailable" and "error" in call.response:
+                        failed_tools.add(call.name)
+                    else:
+                        failed_tools.discard(call.name)
+                if not event.partial and event.content and event.content.role == "model" and event.content.parts:
+                    text = "".join(p.text or "" for p in event.content.parts if not getattr(p, "thought", False)).strip()
+                    if text:
+                        texts.append(text)
+            reply = "\n\n".join(texts)
+            if reply or model_calls >= _MAX_MODEL_CALLS or trace.seconds() > _TURN_SECONDS - _EMPTY_RETRY_SECONDS:
+                break
+            message = Content(role="user", parts=[Part(text=(
+                "(Mensaje interno del sistema, no del cliente: tu respuesta anterior quedó vacía. "
+                "Responde ahora al último mensaje del cliente siguiendo tus instrucciones.)"))])
+        run_seconds = time.monotonic() - run_started
+        classified = await classify_task  # started with the turn; long done by now
+    except (asyncio.CancelledError, LlmCallsLimitExceededError) as e:
+        # One of our limits stopped the turn. `session` is the copy read before it.
+        await _restore_session(session)
+        if isinstance(e, LlmCallsLimitExceededError):
+            raise TurnAborted(MODEL_CALL_LIMIT) from None
+        raise
 
-    trace.model_done(time.monotonic() - run_started)
+    trace.model_done(run_seconds)
     trace.raw_reply = reply
     if attempt:
         trace.repairs.append("empty_reply_retry")
     pending_action = PendingAction(**pending_raw) if isinstance(pending_raw, dict) else None
-    classified = await classify_task  # started with the turn; long done by now
     if reply and failed_tools:
         # Nothing was answered: no "¿Te funcionó?" (the customer said "No" to
         # one after a timeout, 2026-11-02), and the dashboard counts it as a failure.

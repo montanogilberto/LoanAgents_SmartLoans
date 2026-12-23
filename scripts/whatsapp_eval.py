@@ -243,6 +243,7 @@ def install_fakes() -> None:
     from agents.whatsapp_reservations import agent as company_module
     from modules import agent_runtime, whatsapp_conversation
     from tools import backend_api, pending_actions
+    from tools.safe_tool import read_tool
 
     def blocked(*_, **__):
         raise RuntimeError("the evals never call the backend")
@@ -264,7 +265,7 @@ def install_fakes() -> None:
         pending += agent.sub_agents
         for tool in agent.tools:
             if tool.func.__name__ != "propose_action":
-                tool.func = _fake(tool.func)
+                tool.func = read_tool(_fake(tool.func))   # through the real wrapper: thread and limit
 
 
 # ── Running ─────────────────────────────────────────────────────────────────
@@ -274,6 +275,7 @@ async def run_once(scenario: dict, fixtures: dict, number: int) -> dict:
     from modules import whatsapp_trace
     from modules.whatsapp_conversation import support_whatsapp_reservations
     from schemas.whatsapp import WhatsAppReservationsRequest
+    from tools.model_errors import TurnAborted
 
     state = {"fixtures": fixtures, "notices": scenario.get("notices") or [], "tools": [], "slots": set(),
              "classifier": {}}
@@ -290,6 +292,9 @@ async def run_once(scenario: dict, fixtures: dict, number: int) -> dict:
             try:
                 response = await support_whatsapp_reservations(req)
                 break
+            except TurnAborted as e:
+                failure = [f"turn {i}: stopped by {e.code}"]
+                return {**result, "final": result["final"] + failure, "raw": result["raw"] + failure}
             except APIError as e:
                 # 429 / overload says nothing about the prompt: wait, then "not measured".
                 if wait is None or e.code not in (429, 500, 502, 503, 504):
