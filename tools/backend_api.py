@@ -18,6 +18,7 @@ _TIMEOUT = 15.0
 # src/utils/format.ts::toHermosilloDate, kept in sync deliberately so
 # "today" means the same calendar day on both sides of the chat.
 _HERMOSILLO_OFFSET = timedelta(hours=7)
+_WEEKDAYS_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
 
 def _to_hermosillo(iso: str) -> datetime:
@@ -680,12 +681,15 @@ def get_reservation_hours(company_id: int) -> list[dict]:
         company_id: The business's company id (from the turn's context).
 
     Returns:
-        [{"dayOfWeek": 0-6 (0 = lunes), "openTime": "HH:MM", "closeTime": "HH:MM"}].
-        A weekday missing from the list is closed.
+        [{"weekday": "lunes", "dayOfWeek": 0-6 (0 = lunes), "openTime": "HH:MM",
+        "closeTime": "HH:MM", "breakStart"?: "HH:MM", "breakEnd"?: "HH:MM"}].
+        Closed between breakStart and breakEnd. A weekday missing from the list is closed.
     """
     result = _post("/reservationHours", {"reservationHours": [{"companyId": company_id}]})
     rows = result.get("result", []) if isinstance(result, dict) else []
-    return (rows[0].get("reservationHours") or []) if rows else []
+    # The day by name: with only the number, the model swapped martes and miércoles (2026-12-23).
+    return [{"weekday": _WEEKDAYS_ES[h["dayOfWeek"]], **h}
+            for h in ((rows[0].get("reservationHours") or []) if rows else [])]
 
 
 def get_available_slots(company_id: int, date: str, reservation_service_id: int) -> dict:

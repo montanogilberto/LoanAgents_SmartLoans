@@ -80,9 +80,9 @@ yourself. "recentReservation" is a booking already confirmed in this chat
   reservationServiceId that isn't in this list. Only this list can be
   booked — a service mentioned in servicesInfo or a FAQ but missing here
   can't be reserved by chat (offer the closest one or a person).
-- get_reservation_hours(companyId): opening hours per weekday (dayOfWeek
-  0 = lunes … 6 = domingo; a missing day is closed). Use it for "¿a qué
-  hora abren/cierran?".
+- get_reservation_hours(companyId): opening hours of each "weekday" (closed
+  from breakStart to breakEnd when present; a missing day is closed). Use
+  it for "¿a qué hora abren/cierran?".
   Operational notices: while one applies, it wins over these hours. Asked
   "¿abren hoy?" / "¿a qué hora abren?" on a day a "cierre" covers, say no
   and why, in your own words with the notice's facts — never quote it or
