@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -19,6 +18,7 @@ import main  # noqa: E402
 from modules import agent_runtime  # noqa: E402
 from modules import help_videos  # noqa: E402
 from modules import loans  # noqa: E402
+from tests.worker_client import worker_client  # noqa: E402
 
 IMG = base64.b64encode(b"\x89PNG fake image bytes").decode()
 
@@ -79,7 +79,7 @@ def test_session_is_gone_after_the_request(monkeypatch, path, body, runner, app_
 
     monkeypatch.setattr(getattr(agent_runtime, runner), "run_async", run_async)
     before = {u: set(s) for u, s in _sessions(app_name).items()}
-    resp = TestClient(main.app).post(path, json=body)
+    resp = worker_client(monkeypatch).post(path, json=body)
     assert resp.status_code == 200, resp.text
     assert seen == [True]
     # ... and neither it nor an empty entry for its user id is left afterwards.
@@ -94,7 +94,7 @@ def test_session_is_gone_when_the_agent_fails(monkeypatch, path, body, runner, a
 
     monkeypatch.setattr(getattr(agent_runtime, runner), "run_async", run_async)
     before = {u: set(s) for u, s in _sessions(app_name).items()}
-    resp = TestClient(main.app, raise_server_exceptions=False).post(path, json=body)
+    resp = worker_client(monkeypatch, raise_server_exceptions=False).post(path, json=body)
     assert resp.status_code == 500
     assert {u: set(s) for u, s in _sessions(app_name).items()} == before
 
@@ -110,7 +110,7 @@ def test_result_left_in_state_still_reaches_the_response(monkeypatch):
         yield
 
     monkeypatch.setattr(agent_runtime._contract_runner, "run_async", run_async)
-    resp = TestClient(main.app).post("/contract", json={
+    resp = worker_client(monkeypatch).post("/contract", json={
         "conversationId": 1, "loanId": 2, "companyId": 1, "borrowerClientId": 3, "lenderClientId": 4})
     assert resp.json() == {"status": "created", "contractId": 99, "message": "ok"}
     assert _sessions(app_name) == {}

@@ -1,16 +1,16 @@
 """POS 'Soporte' chat: clients, income, expenses, accounting and rewards topics.
 Multi-turn (session keyed by conversationId). Agents only PROPOSE writes; the backend executes
-them after the person confirms."""
-from fastapi import APIRouter
+them after the person confirms. Server-to-server, X-Worker-Key only."""
+from fastapi import APIRouter, Depends
 
-from modules import pos_support
+from modules import pos_support, worker_auth
 from schemas.pos_support import (
     PosAccountingSupportRequest, PosAccountingSupportResponse, PosClientsSupportRequest,
     PosClientsSupportResponse, PosExpensesSupportRequest, PosExpensesSupportResponse, PosIncomeSupportRequest,
     PosIncomeSupportResponse, PosRewardsSupportRequest, PosRewardsSupportResponse,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(worker_auth.authorized)])
 
 
 @router.post("/support/pos-clients", response_model=PosClientsSupportResponse)

@@ -692,6 +692,48 @@ def get_reservation_hours(company_id: int) -> list[dict]:
             for h in ((rows[0].get("reservationHours") or []) if rows else [])]
 
 
+def _clock(hhmm: str) -> str:
+    """"13:30" → "1:30 p.m."."""
+    h, m = (int(x) for x in hhmm.split(":")[:2])
+    return f"{h % 12 or 12}:{m:02d} {'a.m.' if h < 12 else 'p.m.'}"
+
+
+def _week_summary(rows: list[dict]) -> list[str]:
+    """One line per group of days with IDENTICAL hours, every weekday named. Left to
+    the model, the week became "lunes a viernes de 10 a 9" while miércoles closes at
+    1:30 p.m. (production, 2026-12-23)."""
+    if not rows:
+        return []
+    texts = {}
+    for h in rows:
+        text = f"{_clock(h['openTime'])} a {_clock(h['closeTime'])}"
+        if h.get("breakStart") and h.get("breakEnd"):
+            text += f" (cerrado de {_clock(h['breakStart'])} a {_clock(h['breakEnd'])})"
+        texts[h["weekday"]] = text
+    groups: dict[str, list[str]] = {}
+    for day in _WEEKDAYS_ES:
+        groups.setdefault(texts.get(day, "cerrado"), []).append(day)
+    return [f"{' y '.join(filter(None, [', '.join(days[:-1]), days[-1]]))}: {text}"
+            for text, days in groups.items()]
+
+
+def get_opening_hours(company_id: int) -> dict:
+    """The company's regular weekly opening hours.
+
+    Args:
+        company_id: The business's company id (from the turn's context).
+
+    Returns:
+        {"days": [{"weekday": "lunes", "openTime": "HH:MM", "closeTime": "HH:MM",
+        "breakStart"?: "HH:MM", "breakEnd"?: "HH:MM"}],
+        "weekSummary": ["lunes y martes: 10:00 a.m. a 9:00 p.m.", ...]}.
+        Closed between breakStart and breakEnd; a weekday missing from days is closed.
+        weekSummary covers the whole week, days with the same hours already grouped.
+    """
+    rows = get_reservation_hours(company_id)
+    return {"days": rows, "weekSummary": _week_summary(rows)}
+
+
 def get_available_slots(company_id: int, date: str, reservation_service_id: int) -> dict:
     """Free reservation slots for one day and one service, via
     sp_reservations action 6. Business hours, slot length and capacity are
