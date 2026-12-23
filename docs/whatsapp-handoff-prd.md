@@ -1,7 +1,7 @@
 # PRD: handoff record (WhatsApp)
 
 **Status**: decisions approved on 2026-12-23. Backend built and tested locally, in branch `feat/whatsapp-handoffs` of
-`smartloans_backend` (not pushed, no script run on the shared database). The POS is missing. It covers the part of B2 that can ship first:
+`smartloans_backend` and POS in the branch of the same name of POSVending (neither pushed, no script run on the shared database). It covers the part of B2 that can ship first:
 [whatsapp-agents-structure.md](whatsapp-agents-structure.md), "Handoff: how we know someone received it".
 
 The input for the factory is three JSON files, one per table, in `Agent_POSGMO/posgmo-factory/tests/`. Fields, constraints
