@@ -348,7 +348,7 @@ def report(scenarios: list[dict], results: dict) -> dict:
         "promptHashes": sorted({t["promptHash"] for t in turns if t["promptHash"]}),
         "turns": len(turns),
         "latencyMs": {"p50": int(statistics.median(ms)) if ms else None, "p95": pick(0.95), "max": ms[-1] if ms else None},
-        "tokens": {k: sum(t["tokens"][k] for t in turns) for k in ("input", "output", "thoughts")},
+        "tokens": {k: sum(t["tokens"][k] for t in turns) for k in ("input", "cachedInput", "output", "thoughts")},
         "repairs": repairs,
         "scenarios": {s["id"]: summarize(s, results[s["id"]]) for s in scenarios},
     }

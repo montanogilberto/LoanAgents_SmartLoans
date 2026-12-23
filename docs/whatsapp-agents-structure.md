@@ -344,7 +344,7 @@ The goal is to answer "which feature, prompt and tool caused this?" without read
 | `capabilitiesExecuted` (result) | Scattered log lines | **Backend**: only it knows. Joined by `actionId` (track B2), because the "sí" arrives in a later turn |
 | `repairs`, `stage`, `outcome` | Stage and outcome in the response | Agent |
 | `latencyMs` (total, model, tools) | Total only, in `integrationLogs` | Agent |
-| `tokens` (input, output, thoughts) | Counted per run by `MeteredRunner` for billing, not linked to a turn | Agent: same counter |
+| `tokens` (input, cachedInput, output, thoughts) | Counted per run by `MeteredRunner` for billing, not linked to a turn. Billing does not separate the cached input | Agent: same counter; `cachedInput` is the part of the input served from Gemini's cache |
 | `errorCode` | Yes, for Gemini errors | Agent; add timeouts and tools |
 
 - `promptHash` is the first 12 characters of the SHA-256 of the composed instruction. It changes

@@ -305,3 +305,19 @@ def test_trace_has_each_model_call_and_the_hidden_retries(chat, monkeypatch, cap
     assert first < 150 <= second and trace["modelRetries"] == 1
     assert trace["latencyMs"]["queue"] < 100
     assert not any("Retrying" in r.getMessage() for r in caplog.records)
+
+
+def test_trace_adds_up_the_cached_input_of_every_call(chat, monkeypatch, caplog):
+    monkeypatch.setattr(backend_api, "_post", lambda *_: {})
+    monkeypatch.setattr(backend_api, "_get", lambda *_: {})
+    cached = types.GenerateContentResponseUsageMetadata(
+        prompt_token_count=10, candidates_token_count=1, cached_content_token_count=7)
+    caplog.set_level(logging.INFO, logger="whatsapp_trace")
+    for usage, expected in ((cached, 14), (USAGE, 0)):     # Gemini leaves the field out without a hit
+        monkeypatch.setitem(globals(), "USAGE", usage)
+        chat(_call("get_faqs", company_id=1), "Listo.")
+        caplog.clear()
+        asyncio.run(support_whatsapp_reservations(_req()))
+        line = next(r.getMessage() for r in caplog.records if r.name == "whatsapp_trace")
+        tokens = json.loads(line.split(" ", 1)[1])["tokens"]
+        assert tokens["input"] == 20 and tokens["cachedInput"] == expected

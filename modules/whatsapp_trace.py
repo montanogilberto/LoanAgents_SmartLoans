@@ -86,6 +86,7 @@ class TurnTrace:
         self.error: str | None = None
         self.model_retries = 0
         self.model_calls_ms: list[int] = []
+        self.cached_tokens = 0               # part of the input Gemini served from its cache
         self._queue_seconds = 0.0
         self._mark = time.monotonic()        # when the model call in course began
         self._start = time.monotonic()
@@ -115,6 +116,7 @@ class TurnTrace:
         now = time.monotonic()
         self._usage.add(event)
         if getattr(event, "usage_metadata", None):
+            self.cached_tokens += getattr(event.usage_metadata, "cached_content_token_count", None) or 0
             self.model_calls_ms.append(int((now - self._mark) * 1000))
             self._mark = now
         self._fields["modelVersion"] = getattr(event, "model_version", None) or self._fields.get("modelVersion")
@@ -165,7 +167,8 @@ class TurnTrace:
                           "model": int(self._model_seconds * 1000), "tools": int(self._tool_seconds * 1000)},
             "modelCallsMs": self.model_calls_ms,
             "modelRetries": self.model_retries,
-            "tokens": {"input": self._usage.input_tokens, "output": self._usage.output_tokens,
+            "tokens": {"input": self._usage.input_tokens, "cachedInput": self.cached_tokens,
+                       "output": self._usage.output_tokens,
                        "thoughts": self._usage.thoughts_tokens},
             "errorCode": self.error,
         }
